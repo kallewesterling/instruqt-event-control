@@ -12,6 +12,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import deck
 import games
 
 ROOT = Path(__file__).resolve().parent
@@ -63,6 +64,8 @@ def default_config():
             "gold": int(os.getenv("POT_GOLD_THRESHOLD", "7000")),
             "silver": int(os.getenv("POT_SILVER_THRESHOLD", "4000")),
         },
+        # Hint and solution cards: code -> name. Empty means the standard codes, unnamed.
+        "cards": {},
         "archived": False,
     }
 
@@ -114,6 +117,7 @@ def check_config(cfg):
         raise ValueError("A live CTF needs a track (team-slug/track-slug)")
     cfg["track"] = " ".join(tracks(cfg))
     games.profile(cfg.get("game"))
+    cfg["cards"] = deck.normalize(cfg.get("cards"))
     if cfg["mode"] == "replay" and not str(cfg.get("replay") or "").strip():
         raise ValueError("A replay needs a report folder or log file to play")
     if isinstance(cfg.get("invites"), str):
@@ -303,7 +307,8 @@ def import_purchases(slug, path, replace=False, warn=None):
     """Read a purchases.csv (timestamp,team,card,kind,cost[,enabled]); rows that don't parse are skipped."""
     import pot
 
-    rows = pot.parse_csv(path, warn=warn)
+    ctf = get_ctf(slug)
+    rows = pot.parse_csv(path, warn=warn, cards=ctf["cards"] if ctf else None)
     with connect() as conn:
         if replace:
             conn.execute("DELETE FROM purchases WHERE ctf = ?", (slug,))

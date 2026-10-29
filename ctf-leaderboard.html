@@ -748,11 +748,7 @@
         <div class="pot-actions" id="potActions">
           <button id="potToggle" title="Show or hide the pot in this run">Disable pot</button>
           <select id="potTeam" title="Teams appear here as they join the lab"><option value="">Team…</option></select>
-          <select id="potCard">
-            <option>A2</option><option>A3</option><option>A4</option><option>A5</option><option>A6</option><option>A7</option><option>A8</option>
-            <option>B1</option><option>B2</option><option>B3</option><option>B4</option>
-            <option>E1</option><option>E2</option><option>E3</option><option>E4</option><option>E5</option>
-          </select>
+          <select id="potCard"></select>
           <select id="potKind">
             <option value="hint">hint</option>
             <option value="solution">answer key</option>
@@ -964,6 +960,8 @@
       <label>Start <input name="potStart" type="number" min="0" step="1"></label>
       <label>Gold from <input name="potGold" type="number" min="0" step="1"></label>
       <label>Silver from <input name="potSilver" type="number" min="0" step="1"></label>
+      <label title="What the board shows next to each card code. Empty means the standard codes, unnamed. ctf.py cards --from reads them from the workshop's hints folder">Cards, one per line: code and name
+        <textarea name="cards" rows="5" placeholder="A9 The quiet one"></textarea></label>
     </fieldset>
     <fieldset class="wide">
       <legend>On screen</legend>
@@ -1432,7 +1430,7 @@
     for (const team of teams) {
       const li = document.createElement('li');
       li.innerHTML = `<span class="team-name">${esc(team)}</span><span class="buys">${byTeam[team].map(p =>
-        `<span class="buy ${p.kind === 'solution' ? 'solution' : 'hint'}"><b>${esc(p.card)}</b> ${KIND_LABEL[p.kind] || esc(p.kind)} · ${fmtNum(p.cost)}</span>`
+        `<span class="buy ${p.kind === 'solution' ? 'solution' : 'hint'}"><b>${esc(p.card)}</b>${cards[p.card] ? ` ${esc(cards[p.card])} ·` : ''} ${KIND_LABEL[p.kind] || esc(p.kind)} · ${fmtNum(p.cost)}</span>`
       ).join('')}</span>`;
       list.appendChild(li);
     }
@@ -1440,7 +1438,18 @@
   }
 
   // The team dropdowns list everyone the board shows, plus any team already in purchases.csv.
-  const CARD_CODES = ['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'B1', 'B2', 'B3', 'B4', 'E1', 'E2', 'E3', 'E4', 'E5'];
+  // A CTF's deck names its cards ("A9": "The quiet one"); without one, the standard codes, unnamed.
+  const STANDARD_CARDS = ['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'B1', 'B2', 'B3', 'B4', 'E1', 'E2', 'E3', 'E4', 'E5'];
+  let cards = BOOT?.config?.cards || {};
+  const cardCodes = () => Object.keys(cards).length ? Object.keys(cards) : STANDARD_CARDS;
+  const cardLabel = code => cards[code] ? `${code} ${cards[code]}` : code;
+  const cardOptions = selected => [...new Set([...cardCodes(), ...(selected ? [selected] : [])])]
+    .map(c => `<option value="${esc(c)}"${c === selected ? ' selected' : ''}>${esc(cardLabel(c))}</option>`).join('');
+  function fillCardSelect() {
+    const sel = $('potCard'), keep = sel.value;
+    sel.innerHTML = cardOptions(cardCodes().includes(keep) ? keep : cardCodes()[0]);
+  }
+  fillCardSelect();
   let rosterNames = [], teamNames = [], linesPending = false;
   function refreshTeams() {
     const next = [...new Set([...rosterNames, ...(potState.purchases || []).map(p => p.team)])].sort((a, b) => a.localeCompare(b));
@@ -1468,7 +1477,7 @@
         <td><input type="checkbox" data-f="enabled"${p.enabled ? ' checked' : ''} title="Count this purchase"></td>
         <td title="${esc(p.timestamp)}">${esc(p.timestamp.slice(11, 16))}</td>
         <td><select data-f="team">${optionList([...new Set([...teamNames, p.team])], p.team)}</select></td>
-        <td><select data-f="card">${optionList(CARD_CODES, p.card)}</select></td>
+        <td><select data-f="card">${cardOptions(p.card)}</select></td>
         <td><select data-f="kind">${Object.entries(KIND_LABEL).map(([v, label]) =>
           `<option value="${v}"${v === p.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
         <td><input type="number" min="0" step="1" data-f="cost" value="${p.cost}"></td>`;
@@ -2580,6 +2589,12 @@
   function applyConfig(cfg) {
     if (!cfg) return;
     ctfConfig = cfg;
+    if (JSON.stringify(cfg.cards || {}) !== JSON.stringify(cards)) {
+      cards = cfg.cards || {};
+      fillCardSelect();
+      scheduleRender();
+      renderPotLines();
+    }
     if (cfg.profile && JSON.stringify(cfg.profile) !== JSON.stringify(GAME.profile)) {
       GAME = { ...makeGame(cfg.profile), profile: cfg.profile };
       scheduleRender();
@@ -2654,6 +2669,7 @@
     F.potStart.value = c.pot?.start ?? '';
     F.potGold.value = c.pot?.gold ?? '';
     F.potSilver.value = c.pot?.silver ?? '';
+    F.cards.value = Object.entries(c.cards || {}).map(([code, name]) => `${code} ${name}`.trim()).join('\n');
     F.teamLabel.value = String(displayConfig.teamLabel || '').split('\n').join(' | ');
     F.team.value = (displayConfig.team || []).map(m => [m.name, m.role || '', m.image || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
     F.linkJoin.value = links.join || '';
@@ -2671,7 +2687,8 @@
       game: F.game.value === 'custom' ? undefined : F.game.value,
       streaming: F.streaming.checked, replay: F.replay.value.trim(), speed: num(F.speed) ?? 0,
       countdown: F.countdown.value.trim(), minutes: num(F.minutes) ?? 60,
-      pot: { enabled: F.potEnabled.checked, start: num(F.potStart), gold: num(F.potGold), silver: num(F.potSilver) }
+      pot: { enabled: F.potEnabled.checked, start: num(F.potStart), gold: num(F.potGold), silver: num(F.potSilver) },
+      cards: F.cards.value
     };
     const display = {
       teamLabel: F.teamLabel.value.split('|').map(s => s.trim()).filter(Boolean).join('\n') || 'Lanternfish team\nhere today',

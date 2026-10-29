@@ -21,10 +21,10 @@ from pathlib import Path
 
 import ctf_report
 import ctfdb
+import deck
 
 ROOT = Path(__file__).resolve().parent
 VALID_KINDS = {"hint", "solution"}
-VALID_CARDS = {*(f"A{i}" for i in range(2, 9)), *(f"B{i}" for i in range(1, 5)), *(f"E{i}" for i in range(1, 6))}
 CSV_HEADER = ["timestamp", "team", "card", "kind", "cost"]
 
 
@@ -61,11 +61,17 @@ def parse_enabled(raw):
     raise ValueError(f"enabled {raw!r} should be yes or no")
 
 
-def check_card(card):
+def check_card(card, cards=None):
     card = str(card).strip().upper()
-    if card not in VALID_CARDS:
-        raise ValueError(f"Card must be one of: {', '.join(sorted(VALID_CARDS))}")
+    valid = deck.codes(cards)
+    if card not in valid:
+        raise ValueError(f"Card must be one of: {', '.join(valid)}")
     return card
+
+
+def cards_of(slug):
+    ctf = ctfdb.get_ctf(slug)
+    return ctf["cards"] if ctf else {}
 
 
 def check_kind(kind):
@@ -75,7 +81,7 @@ def check_kind(kind):
     return kind
 
 
-def parse_csv(path, warn=warn_stderr):
+def parse_csv(path, warn=warn_stderr, cards=None):
     """Read a purchases.csv; a malformed row is skipped with a warning rather than stopping the import."""
     rows = []
     csv_path = Path(path)
@@ -95,7 +101,7 @@ def parse_csv(path, warn=warn_stderr):
                 rows.append({
                     "timestamp": parse_timestamp(raw.get("timestamp")),
                     "team": team,
-                    "card": check_card(raw.get("card") or ""),
+                    "card": check_card(raw.get("card") or "", cards),
                     "kind": check_kind(raw.get("kind") or ""),
                     "cost": parse_cost(raw.get("cost")),
                     "enabled": parse_enabled(raw.get("enabled")),
@@ -199,11 +205,12 @@ def append_purchase(slug, team, card, kind, cost=None, exact=False):
             raise ValueError("Pick a team")
     else:
         matched_team, source = match_team(team, known_teams(slug, rows))
-    card, kind = check_card(card), check_kind(kind)
+    cards = cards_of(slug)
+    card, kind = check_card(card, cards), check_kind(kind)
     final_cost = parse_cost(cost) if cost is not None else inferred_cost(rows, matched_team, kind)
     stamp = datetime.now().replace(microsecond=0).isoformat()
     ctfdb.add_purchase(slug, stamp, matched_team, card, kind, final_cost)
-    message = f"Recorded: {matched_team} ({source}) bought {kind} {card} for {final_cost}"
+    message = f"Recorded: {matched_team} ({source}) bought {kind} {deck.label(card, cards)} for {final_cost}"
     print(message)
     return message
 
@@ -223,7 +230,7 @@ def update_purchase(slug, row_id, timestamp, changes):
         if not fields["team"]:
             raise ValueError("Team can't be blank")
     if "card" in changes:
-        fields["card"] = check_card(changes["card"])
+        fields["card"] = check_card(changes["card"], cards_of(slug))
     if "kind" in changes:
         fields["kind"] = check_kind(changes["kind"])
     if "cost" in changes:
@@ -243,7 +250,7 @@ def undo_last(slug):
         return
     removed = rows[-1]
     ctfdb.delete_purchase(slug, removed["id"])
-    print(f"Removed last purchase: {removed['team']} {removed['kind']} {removed['card']} ({removed['cost']})")
+    print(f"Removed last purchase: {removed['team']} {removed['kind']} {deck.label(removed['card'], cards_of(slug))} ({removed['cost']})")
 
 
 def status(slug):
@@ -261,8 +268,9 @@ def status(slug):
         print("Cards by team:  none")
         return
     print("Cards by team:")
+    names = cards_of(slug)
     for team, cards in state["cards_by_team"].items():
-        print(f"  - {team}: {', '.join(cards)}")
+        print(f"  - {team}: {', '.join(deck.label(c, names) for c in cards)}")
 
 
 def resolve_ctf(slug):

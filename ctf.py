@@ -8,6 +8,8 @@
         --since 2026-11-12T13:00:00+00:00 --invite <lab A invite> --invite <lab B invite>
     python3 ctf.py add demo-oct --replay reports/ctf-run-2026-10-19 --purchases example-data/purchases-2026-10-19.csv
     python3 ctf.py games                            # the games a CTF can score, and their stages
+    python3 ctf.py cards riptide-demo --from ../riptide/hints   # the deck's card names
+    python3 ctf.py cards riptide-demo            # show its cards
     python3 ctf.py set demo-nov pot.start=8000 pot.gold=5600 pot.silver=3200
     python3 ctf.py set demo-nov streaming=no      # stop recording this one
     python3 ctf.py use demo-nov                   # what / and pot.py open by default
@@ -20,6 +22,10 @@ challenges. Operation Lighthouse is the default. A game with several labs is str
 (--game fills them in, or give --track once per track), and a player's labs are joined into one row when their
 invites gave the same email; merges.json joins the rest. `set slug game=<name>` switches an existing CTF.
 
+Hint and solution cards have a code, which purchases record, and a name, which the board shows next to it
+("A9 The quiet one"). A CTF's deck is read from the workshop's hints folder with `cards --from`, or typed into
+the dashboard's settings. Without one, the standard codes can be bought, unnamed.
+
 A running serve.py notices new and changed CTFs within a few seconds.
 """
 import argparse
@@ -28,6 +34,7 @@ import re
 from pathlib import Path
 
 import ctfdb
+import deck
 import games
 
 
@@ -93,6 +100,7 @@ def main():
     add.add_argument("--gold", type=int, help="gold while at least this much is left")
     add.add_argument("--silver", type=int, help="silver while at least this much is left")
     add.add_argument("--purchases", metavar="CSV", help="purchases to start with (for a replay, the ones made on the day)")
+    add.add_argument("--cards", metavar="PATH", help="the deck's card names: the workshop's hints folder")
 
     st = sub.add_parser("set", help="change settings: key=value, with game, track, pot.start, pot.gold, pot.silver, pot.enabled")
     st.add_argument("slug")
@@ -103,6 +111,10 @@ def main():
     dl = sub.add_parser("delete", help="remove a CTF and everything recorded for it")
     dl.add_argument("slug")
     dl.add_argument("--yes", action="store_true", help="really delete it")
+    cards = sub.add_parser("cards", help="show a CTF's hint cards, or read them from the workshop's hints folder")
+    cards.add_argument("slug")
+    cards.add_argument("--from", dest="source", metavar="PATH", help="hints folder, its README.md, or its cards folder")
+    cards.add_argument("--clear", action="store_true", help="go back to the standard codes, unnamed")
     dump = sub.add_parser("dump", help="write log.txt, names.json and purchases.csv to a folder")
     dump.add_argument("slug")
     dump.add_argument("folder")
@@ -130,6 +142,8 @@ def main():
                 "minutes": args.minutes,
             }.items() if v is not None}
             cfg["mode"] = "replay" if args.replay else "live"
+            if args.cards:
+                cfg["cards"] = deck.read(args.cards)
             if args.invite:
                 cfg["invites"] = args.invite
             cfg["pot"] = {k: v for k, v in {"enabled": not args.no_pot, "start": args.pot_start, "gold": args.gold,
@@ -151,6 +165,18 @@ def main():
                 else:
                     changes[key] = parse_value(value)
             print("Updated " + describe(ctfdb.update_ctf(args.slug, changes)))
+        elif args.command == "cards":
+            c = ctfdb.get_ctf(args.slug)
+            if not c:
+                raise ValueError(f"No CTF called {args.slug}")
+            if args.source or args.clear:
+                c = ctfdb.update_ctf(args.slug, {"cards": {} if args.clear else deck.read(args.source)})
+            if c["cards"]:
+                print(f"{args.slug}: {len(c['cards'])} cards")
+                for code, name in c["cards"].items():
+                    print(f"  {code}  {name}")
+            else:
+                print(f"{args.slug}: no deck, so the standard codes, unnamed: {', '.join(deck.DEFAULT_CODES)}")
         elif args.command == "use":
             if not ctfdb.get_ctf(args.slug):
                 raise ValueError(f"No CTF called {args.slug}")
