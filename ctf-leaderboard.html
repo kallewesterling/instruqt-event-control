@@ -1,0 +1,2847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operation Lighthouse · Leaderboard</title>
+<link rel="icon" href="assets/org-mark.svg">
+<script src="assets/qrcode.js"></script>
+<script>window.CTF_BOOT = null;</script>
+<style>
+  @font-face { font-family: BrandSans; src: url(assets/fonts/BrandSans-Regular.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: BrandSans; src: url(assets/fonts/BrandSans-SemiBold.woff2) format("woff2"); font-weight: 600; }
+  @font-face { font-family: BrandSans; src: url(assets/fonts/BrandSans-Bold.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Brand Mono"; src: url(assets/fonts/BrandMono-Regular.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Brand Mono"; src: url(assets/fonts/BrandMono-SemiBold.woff2) format("woff2"); font-weight: 600; }
+
+  :root {
+    /* Base palette */
+    --dark-purple: #14003d; --deep-accent: #3200af; --accent: #6226fb; --violet: #7545fb;
+    --accent-highlight: #c0a8fd; --cyan: #7af0fe; --lime: #81fea0; --fuchsia: #fd2bf2;
+    --yellow: #f6eb61; --orange: #fe5b3c; --gray: #d0cfee; --red: #ff3b5c;
+    --bg: var(--dark-purple); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1);
+    --text: #fff; --muted: rgb(241 236 254 / .66); --line: rgb(192 168 253 / .2);
+    --mono: "Brand Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text); font: 16px/1.4 BrandSans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+
+  /* Background: slow glows cycling through brand colours, under the dot field. */
+  @property --glow { syntax: "<color>"; inherits: false; initial-value: #6226fb; }
+  .glow { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+  .glow span {
+    position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .5;
+    background: radial-gradient(circle, var(--glow) 0%, transparent 62%);
+    animation: drift 46s ease-in-out infinite alternate, cycle 36s linear infinite;
+  }
+  .glow span:nth-child(1) { left: 45%; top: -45%; }
+  .glow span:nth-child(2) { left: -30%; top: 35%; opacity: .32; animation-duration: 58s, 36s; animation-delay: -20s, -12s; }
+  .glow span:nth-child(3) { left: 60%; top: 55%; opacity: .26; animation-duration: 52s, 36s; animation-delay: -35s, -24s; }
+  @keyframes drift {
+    0% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-12vw, 8vh) scale(1.15); }
+    100% { transform: translate(10vw, -6vh) scale(.9); }
+  }
+  @keyframes cycle {
+    0%, 100% { --glow: #6226fb; }
+    25% { --glow: #fd2bf2; }
+    50% { --glow: #2bbafd; }
+    75% { --glow: #7545fb; }
+  }
+  #dots { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; color: #9d7af6; fill: #c0a8fd; }
+  @media (prefers-reduced-motion: reduce) { .glow span { animation: none; } }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 22px 28px 0; }
+  .topbar img { height: 24px; display: block; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand .x { color: var(--muted); font: 400 20px var(--mono); }
+  .partner { height: 64px; display: flex; align-items: center; cursor: pointer; }
+  .partner.tile { padding: 6px 10px; border-radius: 10px; background: #fff; }
+  .partner[hidden], .brand .x[hidden] { display: none; }
+  .topbar .partner img { height: 100%; width: auto; max-width: 240px; object-fit: contain; }
+  .pill {
+    font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+  }
+  /* The countdown and the join box are the same size so they sit level either side of the title. */
+  header {
+    --side-w: 310px; --side-h: 144px;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
+    padding: 4px 28px 18px; text-align: center;
+  }
+  header .title { grid-column: 2; }
+  header .clock { justify-self: start; }
+  header .join { justify-self: end; }
+  @media (max-width: 1380px) {
+    header { grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+    header .title { grid-column: 1 / -1; }
+    header .clock { grid-row: 2; justify-self: end; }
+    header .join { grid-row: 2; justify-self: start; }
+  }
+  @media (max-width: 700px) {
+    header { grid-template-columns: 1fr; }
+    header .clock, header .join { justify-self: center; grid-row: auto; }
+  }
+  .clock, .join {
+    width: var(--side-w); height: var(--side-h); border: 1px solid var(--line); border-radius: 16px;
+    background: rgb(20 0 61 / .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer;
+  }
+  .join { display: flex; align-items: center; gap: 14px; padding: 12px; text-align: left; }
+  .join[hidden] { display: none; }
+  .join .qr { width: 118px; height: 118px; border-radius: 10px; overflow: hidden; background: #fff; flex: none; }
+  .join .qr svg { display: block; width: 100%; height: 100%; }
+  .join > * { transition: opacity .4s; }
+  .join.fade > * { opacity: 0; }
+  .join .label { font: 600 12px/1.35 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }
+  .join.survey .label { color: var(--lime); }
+  .join .url { font: 600 19px/1.3 var(--mono); margin-top: 6px; }
+  .join .url span { white-space: nowrap; }
+  .join .join-text { flex: 1; min-width: 0; overflow: hidden; }
+  .join .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .join .hint:empty { display: none; }
+  .join { position: relative; }
+  /* Tucked under the card's bottom edge: inside, every corner is taken by text on one of the two cards. */
+  .join > .card-ctl { position: absolute; right: 6px; top: calc(100% + 3px); display: flex; gap: 2px; opacity: .3; transition: opacity .2s; }
+  .join:hover > .card-ctl, .join > .card-ctl:focus-within, .join.held > .card-ctl { opacity: .85; }
+  .join.fade > .card-ctl { opacity: .3; }
+  .card-ctl button {
+    width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: transparent;
+    color: var(--muted); font: 600 13px/20px var(--mono); display: grid; place-items: center;
+  }
+  .card-ctl button:hover { background: var(--panel-2); color: var(--text); filter: none; }
+  .eyebrow { font: 600 14px var(--mono); letter-spacing: .25em; text-transform: uppercase; color: var(--cyan); }
+  .eyebrow .sep { margin: 0 .6em; color: var(--muted); }
+  .eyebrow #eventDate { color: var(--text); }
+  h1 { margin: 8px 0 2px; font-size: clamp(36px, 5.5vw, 72px); font-weight: 700; line-height: 1.02; letter-spacing: -.02em; }
+  .subtitle { font-size: clamp(16px, 1.8vw, 22px); color: var(--accent-highlight); font-weight: 600; }
+  .stats { color: var(--muted); font: 15px var(--mono); margin-top: 12px; }
+  .latest { margin-top: 8px; font-size: 16px; min-height: 1.4em; color: var(--text); }
+  .clock { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; user-select: none; }
+  .clock .digits { display: flex; align-items: center; justify-content: center; gap: 6px; height: 76px; transform: skewX(-6deg); }
+  .clock .digits svg { height: 100%; width: auto; display: block; }
+  .clock .digits .seg { fill: currentColor; }
+  .clock .digits .seg.off { opacity: .08; }
+  .clock .label:empty { display: none; }
+  .clock .label { font: 600 12px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .clock.paused .digits { color: var(--muted); }
+  .clock.low .digits { color: var(--yellow); }
+  .clock.final .digits { color: var(--orange); }
+  .clock.up { border-color: var(--orange); animation: alarm 1s steps(2) infinite; }
+  .clock.up .digits { color: var(--orange); }
+  @keyframes alarm { 50% { background: rgb(254 91 60 / .25); } }
+  footer input {
+    font: 14px var(--mono); color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 0 10px; width: 92px; text-align: center;
+  }
+  .latest b { color: var(--lime); font-weight: 600; }
+  .pot {
+    width: 100%; max-width: 1080px; margin: 0 auto 12px; padding: 0 16px;
+  }
+  .pot-box {
+    border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px;
+    background: rgb(20 0 61 / .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .pot-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .pot-title { font: 600 12px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cyan); }
+  .pot-amount { font: 700 clamp(24px, 3.4vw, 38px)/1.1 var(--mono); }
+  .pot-amount small { font-weight: 400; font-size: .45em; color: var(--muted); margin-left: 10px; }
+  .pot-meta { color: var(--muted); font: 13px var(--mono); }
+  .pot-grid { margin-top: 12px; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .pot-bar {
+    height: 240px; border: 1px solid var(--line); border-radius: 12px; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, rgb(255 255 255 / .05), rgb(255 255 255 / .02));
+  }
+  .pot-fill {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+    background: linear-gradient(180deg, #f2c94c 0%, #b9c1cf 58%, #b8703c 100%);
+    box-shadow: 0 0 20px rgb(242 201 76 / .3);
+    transition: height .35s ease;
+  }
+  .pot-mark {
+    position: absolute; left: 0; right: 0; border-top: 1px dashed rgb(255 255 255 / .35);
+    font: 11px var(--mono); color: var(--muted);
+  }
+  .pot-mark span {
+    position: absolute; right: 6px; top: -10px; padding: 0 4px;
+    background: rgb(20 0 61 / .85);
+  }
+  .pot-tier { margin-top: 8px; font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+  .pot-tier.gold { color: var(--yellow); }
+  .pot-tier.silver { color: #d3dbeb; }
+  .pot-tier.bronze { color: #f1c297; }
+  .pot-teams { margin-top: 12px; }
+  .pot-teams h3, .pot-cards h3 { margin: 0 0 6px; font: 600 12px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+  .pot-teams ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .pot-teams li { display: grid; gap: 5px; padding: 7px 9px; border-radius: 8px; background: rgb(255 255 255 / .04); }
+  .pot-teams .team-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pot-teams .buys { display: flex; flex-wrap: wrap; gap: 5px; }
+  .buy { font: 12px/1.5 var(--mono); padding: 1px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+  .buy b { font-weight: 600; }
+  .buy.hint { border-color: rgb(43 186 253 / .55); color: #9fdcfe; }
+  .buy.solution { border-color: var(--orange); color: #ffc2b4; background: rgb(254 91 60 / .16); }
+  .stage { flex: 1; width: 100%; display: flex; flex-direction: column; }
+  .stage main { order: 1; }
+  .stage .pot { order: 2; }
+  /* Public view: the pot is a column down the right-hand side of the board. */
+  body.public-view.has-pot .stage {
+    display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; padding-right: 28px;
+  }
+  body.public-view .pot { max-width: none; margin: 0; padding: 8px 0 16px; }
+  body.public-view .pot-grid { grid-template-columns: minmax(0, 1fr); }
+  body.public-view .pot-bar { height: clamp(140px, 24vh, 300px); }
+  body.public-view .pot-grid { gap: 10px; margin-top: 8px; }
+  body.public-view .pot-teams { margin-top: 10px; }
+  body.public-view .pot-cards { display: none; }
+  body.public-view .pot-teams ul { gap: 4px; }
+  body.public-view .pot-teams li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 5px 8px; }
+  body.public-view .pot-head { flex-direction: column; gap: 2px; }
+  body.public-view.has-pot.celebrate .row.win .name { font-size: clamp(24px, 2.4vw, 38px); }
+  body.public-view.has-pot.celebrate .row.win.r1 .name { font-size: clamp(28px, 2.9vw, 46px); }
+  @media (max-width: 1600px) { body.public-view.has-pot .stage { grid-template-columns: minmax(0, 1fr) 290px; } }
+  @media (max-width: 1100px) { body.public-view.has-pot .stage { grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; padding-right: 16px; } }
+  @media (max-width: 760px) {
+    body.public-view.has-pot .stage { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
+    body.public-view .pot { padding: 0 16px 16px; }
+  }
+  .pot-empty { color: var(--muted); font: 13px var(--mono); }
+  .pot-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pot-actions input, .pot-actions select { height: 34px; padding: 0 10px; font: 13px var(--mono); }
+  .pot-actions input { min-width: 100px; max-width: 180px; border-radius: 8px; border: 1px solid var(--line); color: var(--text); background: var(--panel-2); }
+  .pot-actions select { border-radius: 8px; border: 1px solid var(--line); color: var(--text); background: var(--panel-2); }
+  .pot-actions button { height: 34px; padding: 0 12px; }
+  .pot-feedback { margin-top: 8px; color: var(--muted); font: 12px var(--mono); min-height: 1.3em; }
+  #potTeam { min-width: 200px; }
+  .pot-lines { width: 100%; margin-top: 12px; border-collapse: collapse; font: 13px var(--mono); }
+  .pot-lines th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  .pot-lines td { padding: 4px 6px; border-bottom: 1px solid rgb(192 168 253 / .1); }
+  .pot-lines select, .pot-lines input[type=number] {
+    height: 30px; padding: 0 8px; font: 13px var(--mono); border-radius: 8px;
+    border: 1px solid var(--line); color: var(--text); background: var(--panel-2);
+  }
+  .pot-lines input[type=number] { width: 84px; }
+  .pot-lines input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lime); }
+  .pot-lines tr.off td:not(:first-child) { opacity: .4; }
+  .pot-warn { color: var(--yellow); min-height: 0; }
+  /* When the CTF ends, the pot takes the colour of the tier the room finished in. */
+  .pot[data-tier=gold] { --tier: #f2c94c; --tier-deep: #a8781a; }
+  .pot[data-tier=silver] { --tier: #d3dbeb; --tier-deep: #7d8799; }
+  .pot[data-tier=bronze] { --tier: #e0955a; --tier-deep: #8a4a22; }
+  .pot-box, .pot-fill, .pot-amount, .pot-title { transition: background .8s, border-color .8s, box-shadow .8s, color .8s, height .35s ease; }
+  body.ended .pot-box {
+    border-color: var(--tier);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tier) 30%, transparent), color-mix(in srgb, var(--tier-deep) 22%, rgb(20 0 61 / .7)));
+    box-shadow: 0 0 36px color-mix(in srgb, var(--tier) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--tier) 35%, transparent);
+  }
+  body.ended .pot-fill { background: linear-gradient(180deg, var(--tier), var(--tier-deep)); box-shadow: 0 0 24px var(--tier); }
+  body.ended .pot-amount, body.ended .pot-title, body.ended .pot-tier { color: var(--tier); }
+  body.ended .pot-tier { font-size: 15px; }
+  body.public-view .pot-lines, body.public-view .pot-actions, body.public-view .pot-feedback { display: none; }
+  @media (max-width: 760px) { .pot-grid { grid-template-columns: minmax(0, 1fr); } .pot-bar { height: 170px; } }
+  main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 8px 16px 16px; }
+  ol.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start; }
+  /* Split layout: a compact top 20 in a column as wide as the countdown above it, the big rows beside it. */
+  body.split main { max-width: none; display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 24px; align-items: start; padding: 8px 28px 16px; }
+  body.split main .empty { grid-column: 1 / -1; }
+  body.split ol.board { gap: 10px; }
+  body.split .row { padding: 12px 24px; }
+  .overview[hidden] { display: none; }
+  .overview {
+    border: 1px solid var(--line); border-radius: 16px; padding: 14px 12px 10px;
+    background: rgb(20 0 61 / .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .overview-title { font: 600 12px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cyan); padding: 0 6px 8px; }
+  .overview ol { list-style: none; margin: 0; padding: 0; }
+  .mini {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    padding: 4px 6px; border-radius: 8px; font-size: 15px; cursor: pointer;
+  }
+  .mini:nth-child(odd) { background: rgb(255 255 255 / .03); }
+  .mini .mrank { font: 600 13px var(--mono); color: var(--muted); text-align: right; }
+  .mini .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mini .mscore { font: 600 14px var(--mono); white-space: nowrap; }
+  .mini .mscore small { color: var(--muted); font-weight: 400; }
+  .mini .mscore b { color: var(--fuchsia); font-weight: 600; }
+  .mini.done .mname::after { content: " ✓"; color: var(--lime); }
+  /* Narrow or zoomed-in windows keep the overview beside the board in a slimmer column for as long as the rows still fit. */
+  @media (max-width: 1100px) {
+    body.split main { grid-template-columns: 240px minmax(0, 1fr); gap: 16px; padding: 8px 16px 16px; }
+    body.split .mini { font-size: 14px; gap: 6px; }
+  }
+  @media (max-width: 760px) {
+    body.split main { grid-template-columns: minmax(0, 1fr); max-width: 1080px; }
+    body.split .overview { order: 2; }
+  }
+  .row {
+    display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 20px; cursor: pointer;
+    background: rgb(20 0 61 / .55); border: 1px solid var(--line); border-radius: 20px; padding: 16px 24px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: transform .6s cubic-bezier(.2,.8,.2,1), background .4s, box-shadow .4s;
+  }
+  .row.bump { background: rgb(98 38 251 / .35); box-shadow: 0 0 0 2px var(--lime) inset, 0 0 32px rgb(129 254 160 / .25); }
+  .rank {
+    width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+    font: 600 24px var(--mono); background: var(--panel-2); color: var(--text);
+  }
+  /* Podium medals: metal gradients with a highlight that sweeps across now and then, staggered per place. */
+  :root {
+    --gold: linear-gradient(110deg, #a8770f 0%, #f2c94c 32%, #fff4c2 50%, #f2c94c 68%, #a8770f 100%);
+    --silver: linear-gradient(110deg, #6b7486 0%, #b9c1cf 32%, #ffffff 50%, #b9c1cf 68%, #6b7486 100%);
+    --bronze: linear-gradient(110deg, #6e3a17 0%, #b8703c 32%, #f1c297 50%, #b8703c 68%, #6e3a17 100%);
+  }
+  .r1 .rank, .r2 .rank, .r3 .rank, .mini.m1 .mrank, .mini.m2 .mrank, .mini.m3 .mrank {
+    background-size: 300% 100%; animation: shimmer 5s ease-in-out infinite;
+  }
+  .r1 .rank { background-image: var(--gold); color: #3d2a00; box-shadow: 0 0 14px rgb(242 201 76 / .35); }
+  .r2 .rank { background-image: var(--silver); color: #1d2433; box-shadow: 0 0 14px rgb(185 193 207 / .3); }
+  .r3 .rank { background-image: var(--bronze); color: #2e1606; box-shadow: 0 0 14px rgb(184 112 60 / .35); }
+  .mini.m1 .mrank, .mini.m2 .mrank, .mini.m3 .mrank { -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .mini.m1 .mrank { background-image: var(--gold); }
+  .mini.m2 .mrank { background-image: var(--silver); }
+  .mini.m3 .mrank { background-image: var(--bronze); }
+  .r2 .rank, .mini.m2 .mrank { animation-delay: -1.6s; }
+  .r3 .rank, .mini.m3 .mrank { animation-delay: -3.2s; }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0 0; } }
+  /* Every so often each medal hops and twirls like a flipped coin, taking turns. */
+  .r1 .rank, .r2 .rank, .r3 .rank { animation: shimmer 5s ease-in-out infinite, hop 9s ease-in-out infinite; }
+  .r2 .rank { animation-delay: -1.6s, -3s; }
+  .r3 .rank { animation-delay: -3.2s, -6s; }
+  @keyframes hop {
+    0%, 84% { transform: perspective(300px) translateY(0) rotateY(0) scale(1, 1); }
+    88% { transform: perspective(300px) translateY(-14px) rotateY(180deg) scale(1, 1); }
+    92% { transform: perspective(300px) translateY(0) rotateY(360deg) scale(1.08, .9); }
+    95% { transform: perspective(300px) translateY(-4px) rotateY(360deg) scale(1, 1); }
+    98%, 100% { transform: perspective(300px) translateY(0) rotateY(360deg) scale(1, 1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .rank, .mrank { animation: none !important; background-position: 50% 0 !important; } }
+  .r1 { border-color: rgb(246 235 97 / .55); background: linear-gradient(90deg, rgb(98 38 251 / .45), rgb(20 0 61 / .55) 70%); }
+  /* Time's up: the podium grows and pulses pink while the confetti runs; everyone else steps back. */
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
+  body.celebrate .row:not(.win) { opacity: .55; }
+  body.celebrate .row.win {
+    grid-template-columns: auto 1fr auto; padding: 24px 32px; border-color: rgb(253 43 242 / .7);
+    animation: winner 1.8s ease-in-out infinite;
+  }
+  body.celebrate .row.win .rank { width: 72px; height: 72px; font-size: 32px; }
+  body.celebrate .row.win .name { font-size: clamp(28px, 3.6vw, 44px); }
+  body.celebrate .row.win.r1 { padding: 32px 36px; }
+  body.celebrate .row.win.r1 .rank { width: 88px; height: 88px; font-size: 40px; }
+  body.celebrate .row.win.r1 .name { font-size: clamp(34px, 4.6vw, 58px); }
+  body.celebrate .row.win .flags { font-size: clamp(26px, 3.4vw, 42px); }
+  @keyframes winner {
+    0%, 100% { box-shadow: 0 0 0 2px rgb(253 43 242 / .5) inset, 0 0 22px rgb(253 43 242 / .25); }
+    50% { box-shadow: 0 0 0 2px #fd2bf2 inset, 0 0 70px 8px rgb(253 43 242 / .6); }
+  }
+  .who { min-width: 0; }
+  .name { font-size: clamp(20px, 2.6vw, 30px); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { color: var(--muted); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub .done { color: var(--lime); font-weight: 600; }
+  .score { text-align: right; }
+  .flags { font: 600 clamp(22px, 2.8vw, 34px)/1.1 var(--mono); }
+  .flags small { color: var(--muted); font-weight: 400; font-size: .5em; }
+  .track { display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin-top: 8px; }
+  .pip { width: 30px; height: 10px; border-radius: 5px; background: var(--line); }
+  .pip.on { background: var(--lime); box-shadow: 0 0 10px rgb(129 254 160 / .45); }
+  .pip.skip { background: var(--red); box-shadow: 0 0 10px rgb(255 59 92 / .45); }
+  .track.many .pip { width: 18px; }
+  .pip.gap { margin-left: 8px; }
+  .chip.skip { color: var(--red); box-shadow: 0 0 0 1px rgb(255 59 92 / .6) inset; }
+  .pip.now, .bonus.now .chip { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { background: var(--cyan); box-shadow: 0 0 10px rgb(122 240 254 / .6); } }
+  .bonus { display: flex; gap: 4px; margin-left: 10px; }
+  .chip {
+    width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
+    font: 600 12px var(--mono); color: var(--muted); background: var(--panel-2);
+  }
+  .chip.on { background: var(--fuchsia); color: #fff; box-shadow: 0 0 10px rgb(253 43 242 / .45); }
+  .chip.part { background: rgb(253 43 242 / .45); color: #fff; }
+  .chip sub { font-size: 9px; line-height: 1; margin: 5px 0 0 1px; opacity: .9; }
+  .chip:has(sub) { display: flex; align-items: center; justify-content: center; width: auto; min-width: 22px; padding: 0 5px; }
+  /* Smallest image in the room: a crown over the A chip. */
+  .chip.best { position: relative; box-shadow: 0 0 0 2px var(--yellow), 0 0 12px rgb(246 235 97 / .6); }
+  .chip.best::before { content: "♛"; position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: 15px; line-height: 1; color: var(--yellow); text-shadow: 0 0 6px rgb(246 235 97 / .6); }
+  .time { color: var(--muted); font: 13px var(--mono); margin-top: 6px; }
+  .empty {
+    text-align: center; padding: 48px 24px; border: 2px dashed var(--line); border-radius: 20px; color: var(--muted);
+  }
+  .empty.drag { border-color: var(--cyan); color: var(--text); }
+  .empty h2 { color: var(--text); margin: 0 0 8px; font-weight: 600; }
+  .empty code { font-family: var(--mono); color: var(--cyan); background: var(--panel-2); padding: 2px 6px; border-radius: 6px; }
+  button, select {
+    font: inherit; font-size: 14px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 14px; cursor: pointer;
+  }
+  select option { background: var(--dark-purple); }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  button:hover { filter: brightness(1.2); }
+  button:disabled, input:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+  body.replay #clockReset { border-color: var(--cyan); color: var(--cyan); }
+  .scrub { display: flex; align-items: center; gap: 8px; }
+  .scrub[hidden] { display: none; }
+  .scrub button { min-width: 64px; }
+  .scrub-time { font: 13px var(--mono); color: var(--text); min-width: 64px; }
+  /* The track is drawn by setScrubTrack: dim outside the countdown, cyan inside it, white up to now. */
+  #replaySeek { appearance: none; -webkit-appearance: none; width: 260px; height: 6px; border-radius: 3px; background: var(--line); cursor: pointer; }
+  #replaySeek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--cyan); }
+  #replaySeek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--cyan); }
+  footer {
+    display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+    padding: 12px 60px 12px 16px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); background: rgb(20 0 61 / .85);
+    position: sticky; bottom: 0; z-index: 4;
+  }
+  footer .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
+  .dash-section {
+    display: flex; flex-direction: column; gap: 8px; min-width: 220px;
+    padding: 8px 10px; border: 1px solid rgb(192 168 253 / .2); border-radius: 10px; background: rgb(255 255 255 / .02);
+  }
+  .dash-section h3 {
+    margin: 0; font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan);
+  }
+  footer .ctl-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .dash-clock { font: 600 14px var(--mono); color: var(--text); }
+  .dash-section[hidden], .subtitle[hidden] { display: none; }
+  #ctfSelect { min-width: 220px; max-width: 100%; }
+  .ctf-info { font: 12px var(--mono); color: var(--muted); }
+  #ctfDialog {
+    width: min(860px, 94vw); max-height: 90vh; padding: 20px 22px; color: var(--text); background: #1b0a4b;
+    border: 1px solid var(--line); border-radius: 14px;
+  }
+  #ctfDialog::backdrop { background: rgb(10 0 30 / .7); }
+  #ctfDialog h2 { margin: 0 0 12px; font-size: 20px; }
+  #ctfForm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  #ctfForm h2, #ctfForm .wide, .form-error, .form-actions { grid-column: 1 / -1; }
+  #ctfForm fieldset { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; align-content: start; }
+  #ctfForm fieldset[hidden], #ctfForm label[hidden] { display: none; }
+  #ctfForm legend { padding: 0 4px; font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+  #ctfForm label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  #ctfForm label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  #ctfForm input:not([type=checkbox]), #ctfForm select, #ctfForm textarea {
+    font: 14px var(--mono); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
+  }
+  #ctfForm textarea { resize: vertical; }
+  #ctfForm input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lime); }
+  .form-error { margin: 0; min-height: 1.2em; color: var(--yellow); font: 13px var(--mono); }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  @media (max-width: 760px) { #ctfForm { grid-template-columns: minmax(0, 1fr); } }
+  body:not(.dashboard-view) .dash-clock { display: none; }
+  footer .controls label { display: flex; align-items: center; gap: 6px; }
+  /* Native selects size themselves differently from buttons, so every control gets one fixed height. */
+  footer button, footer select, footer input { height: 34px; padding-top: 0; padding-bottom: 0; line-height: 32px; }
+  footer select {
+    appearance: none; -webkit-appearance: none; padding-right: 30px;
+    background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c0a8fd' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px;
+  }
+  body.menu-hidden footer { display: none; }
+  /* One toggle, pinned where the footer's last control sits, so hide and show are the same click. */
+  #menuToggle {
+    position: fixed; right: 16px; bottom: 12px; z-index: 5; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+    border-radius: 50%; transition: opacity .2s; font-size: 16px; line-height: 1;
+  }
+  body.menu-hidden #menuToggle { opacity: .2; }
+  body.menu-hidden #menuToggle:hover, body.menu-hidden #menuToggle:focus-visible { opacity: 1; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--lime); box-shadow: 0 0 8px var(--lime); }
+  .dot.connecting { background: var(--yellow); }
+  .dot.error { background: var(--orange); }
+  #status { margin-left: 6px; }
+  footer .tip { margin-top: 3px; opacity: .75; }
+  .note { max-width: 1080px; margin: 0 auto 12px; padding: 0 16px; color: var(--muted); font-size: 13px; text-align: center; }
+  /* Sticks to the bottom of the window (above the menu) so a long board scrolls behind it. */
+  .team {
+    position: sticky; bottom: var(--footer-h, 0px); z-index: 3;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 44px; padding: 14px 24px;
+    border-top: 1px solid var(--line); background: rgb(20 0 61 / .7);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .team-label { font: 600 13px/1.5 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); text-align: right; }
+  .team ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 40px; margin: 0; padding: 0; list-style: none; }
+  .team li { display: flex; align-items: center; gap: 16px; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text); }
+  .team li span { display: flex; flex-direction: column; }
+  .team small { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .team img {
+    width: 84px; height: 84px; flex: none; border-radius: 50%; object-fit: cover;
+    filter: grayscale(1) contrast(1.05); border: 2px solid var(--line); background: var(--panel-2);
+  }
+  @media (max-width: 1100px) {
+    .team img { width: 60px; height: 60px; }
+    .team li { font-size: 16px; }
+    .team small { font-size: 13px; }
+  }
+  body.fs footer, body.fs .note { opacity: 0; transition: opacity .3s; }
+  body.fs footer:hover, body.fs:has(#menuToggle:hover) footer { opacity: 1; }
+  body.fs:not(.menu-hidden) #menuToggle { opacity: 0; }
+  body.fs:not(.menu-hidden) footer:hover ~ #menuToggle, body.fs:not(.menu-hidden) #menuToggle:hover { opacity: 1; }
+  body.public-view footer, body.public-view #menuToggle { display: none !important; }
+  body.public-view .note { opacity: 0; pointer-events: none; }
+  body.public-view .topbar .pill { opacity: .8; }
+  body.dashboard-view .topbar,
+  body.dashboard-view header,
+  body.dashboard-view main,
+  body.dashboard-view .note,
+  body.dashboard-view .team { display: none; }
+  body.dashboard-view .glow,
+  body.dashboard-view #dots,
+  body.dashboard-view #confetti { display: none; }
+  body.dashboard-view #menuToggle { display: none !important; }
+
+  /* Dashboard: a sidebar, a header, summary cards, then the pot and the controls, all within one window. */
+  .dash[hidden] { display: none; }
+  body.dashboard-view { background: #1b0a4b; height: 100vh; overflow: hidden; }
+  body.dashboard-view .stage { display: none; }
+  .dash { display: grid; grid-template-columns: 250px minmax(0, 1fr); height: 100vh; }
+  .dash-side {
+    display: flex; flex-direction: column; gap: 18px; padding: 20px 16px; min-height: 0; overflow-y: auto;
+    border-right: 1px solid var(--line); background: rgb(20 0 61 / .7);
+  }
+  .dash-brand { display: grid; gap: 6px; padding: 0 4px 14px; border-bottom: 1px solid var(--line); }
+  .dash-brand img { height: 22px; width: auto; justify-self: start; }
+  .dash-brand small { font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .dash-side .dash-section { min-width: 0; padding: 0; border: 0; background: none; gap: 10px; }
+  .dash-side .ctl-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dash-side #ctfSelect { grid-column: 1 / -1; min-width: 0; width: 100%; }
+  .dash-side #ctfStream { grid-column: 1 / -1; }
+  .dash-side .ctf-info { line-height: 1.5; }
+  .dash-status .tip { display: none; }
+  .dash-pot .pot-amount { font-size: 26px; }
+  .dash-status { margin-top: auto; padding: 12px 4px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .dash-side button, .dash-side select, .dash-head button { height: 34px; padding-top: 0; padding-bottom: 0; line-height: 32px; }
+  .dash-side select {
+    appearance: none; -webkit-appearance: none; padding-right: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c0a8fd' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px;
+  }
+
+  .dash-main { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; min-width: 0; min-height: 0; }
+  .dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .dash-head h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
+  .dash-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .dash-head-actions { display: flex; gap: 8px; flex: none; }
+
+  .dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .kpi, .dash-pot .pot-box, .dash-controls .dash-section {
+    border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / .05);
+  }
+  .kpi { padding: 14px 16px; display: grid; gap: 2px; min-width: 0; }
+  .kpi-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+  .kpi-icon {
+    width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center;
+    background: rgb(122 240 254 / .12); color: var(--cyan); font-size: 15px;
+  }
+  .spark { width: 96px; height: 30px; overflow: visible; }
+  .spark-fill { fill: rgb(122 240 254 / .14); }
+  .spark-line { fill: none; stroke: var(--cyan); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  #kpiPlayers .kpi-icon { background: rgb(129 254 160 / .12); color: var(--lime); }
+  #kpiPlayers .spark-fill { fill: rgb(129 254 160 / .14); }
+  #kpiPlayers .spark-line { stroke: var(--lime); }
+  #kpiFlags .kpi-icon { background: rgb(253 43 242 / .14); color: var(--fuchsia); }
+  #kpiFlags .spark-fill { fill: rgb(253 43 242 / .14); }
+  #kpiFlags .spark-line { stroke: var(--fuchsia); }
+  #kpiPot { --tier: #f2c94c; }
+  #kpiPot[data-tier=silver] { --tier: #d3dbeb; }
+  #kpiPot[data-tier=bronze] { --tier: #e0955a; }
+  #kpiPot .kpi-icon { background: color-mix(in srgb, var(--tier) 16%, transparent); color: var(--tier); }
+  #kpiPot .spark-fill { fill: color-mix(in srgb, var(--tier) 16%, transparent); }
+  #kpiPot .spark-line { stroke: var(--tier); }
+  .kpi-label { color: var(--muted); font-size: 14px; }
+  .kpi-value { font: 700 28px/1.15 var(--mono); }
+  .kpi-sub { color: var(--muted); font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #kpiClock .kpi-icon { background: rgb(246 235 97 / .12); color: var(--yellow); }
+  #kpiClock.running .kpi-value { color: var(--lime); }
+  #kpiClock.up .kpi-value { color: var(--orange); }
+
+  .dash-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+  .dash-pot { min-height: 0; min-width: 0; }
+  .dash-pot .pot { max-width: none; margin: 0; padding: 0; height: 100%; }
+  .dash-pot .pot-box { height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 16px 18px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .dash-pot .pot-grid { flex: 1; min-height: 0; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: stretch; }
+  .dash-pot .pot-gauge { display: flex; flex-direction: column; min-height: 0; }
+  .dash-pot .pot-bar { flex: 0 1 46%; min-height: 110px; height: auto; }
+  .dash-pot .pot-teams { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+  .dash-pot .pot-cards { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .dash-pot .pot-actions { margin-top: 0; }
+  .dash-pot .pot-feedback:empty { display: none; }
+  .pot-lines-wrap { min-height: 0; }
+  .dash-pot .pot-lines-wrap {
+    flex: 1; overflow: auto; margin-top: 10px; border: 1px solid rgb(192 168 253 / .14); border-radius: 10px;
+  }
+  .dash-pot .pot-lines { margin-top: 0; }
+  .dash-pot .pot-lines thead th { position: sticky; top: 0; z-index: 1; background: #2a1460; padding: 8px 6px; }
+  .dash-pot .pot-lines tbody tr:hover td { background: rgb(255 255 255 / .03); }
+
+  .dash-controls { min-height: 0; overflow-y: auto; }
+  body.dashboard-view .dash-controls footer {
+    position: static; display: block; padding: 0; border: 0; background: none;
+  }
+  body.dashboard-view .dash-controls footer .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dash-controls .dash-section { min-width: 0; padding: 12px 14px; gap: 10px; }
+  .dash-controls #replaySeek { width: auto; flex: 1; min-width: 0; }
+  .dash-controls .scrub { flex: 1 1 100%; }
+
+  .dash-nav { display: grid; gap: 4px; }
+  .dash-nav button {
+    display: flex; justify-content: space-between; align-items: center; text-align: left;
+    background: none; border-color: transparent; color: var(--muted); font-weight: 600;
+  }
+  .dash-nav button.on { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+  .help-badge { font: 600 12px/1 var(--mono); background: var(--red); color: #fff; border-radius: 999px; padding: 4px 7px; }
+
+  /* Who needs help: yellow is "keep an eye", orange "struggling", red "go now", pink a skip. */
+  .dash-help {
+    --watch: var(--yellow); --struggle: #ff9f43; --stuck: var(--red); --skipped: var(--fuchsia);
+    min-height: 0; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-right: 4px;
+  }
+  .dash-help[hidden], .dash-pot[hidden] { display: none; }
+  .help-panel { border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / .05); padding: 14px 16px; min-width: 0; }
+  .help-panel h2 {
+    margin: 0 0 10px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .help-panel h2 b { color: var(--text); font-weight: 600; }
+  .help-note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .help-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .help-cards:empty::before { content: "Nobody looks stuck right now."; color: var(--muted); font-size: 14px; }
+  .help-card {
+    border-radius: 12px; padding: 11px 13px; background: rgb(255 255 255 / .04); border: 1px solid var(--line);
+    border-left: 5px solid var(--c); display: grid; gap: 6px; min-width: 0;
+  }
+  .help-card.stuck { --c: var(--stuck); background: rgb(255 59 92 / .1); }
+  .help-card.struggle { --c: var(--struggle); }
+  .help-card.skip { --c: var(--skipped); }
+  .help-card.watch { --c: var(--watch); }
+  .help-card.seen { opacity: .45; }
+  .help-card .hc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .help-card .hc-who { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .help-card .hc-tag { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--c); white-space: nowrap; }
+  .help-card .hc-where { font-size: 13px; color: var(--muted); }
+  .help-card .hc-why { font-size: 13px; }
+  .help-card .hc-msg {
+    font: 12px/1.35 var(--mono); color: rgb(255 255 255 / .8); background: rgb(0 0 0 / .25); border-radius: 6px; padding: 6px 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .help-card .hc-act { display: flex; gap: 6px; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+  .help-card .hc-act button { height: 28px; line-height: 26px; padding: 0 10px; font-size: 12px; }
+  .help-grid-wrap { overflow-x: auto; }
+  .help-grid { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; }
+  .help-grid th { font: 600 11px var(--mono); color: var(--muted); text-align: center; padding: 2px 0 6px; white-space: nowrap; }
+  .help-grid th.lab { text-align: left; letter-spacing: .1em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+  .help-grid .hteam { text-align: left; padding-right: 10px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .help-grid td.hteam { font-weight: 600; }
+  .help-grid td.hteam small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .help-grid td.gap { width: 8px; }
+  .help-grid td.num { font: 600 13px var(--mono); text-align: right; padding: 0 4px; color: var(--muted); }
+  .help-grid td.num.hot { color: var(--stuck); }
+  .help-grid tfoot td { font: 600 12px var(--mono); color: var(--muted); text-align: center; padding-top: 6px; border-top: 1px solid var(--line); }
+  .help-grid tfoot td.hteam { text-align: left; }
+  .help-grid tfoot td.hot { color: var(--stuck); }
+  .hcell { height: 34px; min-width: 38px; border-radius: 7px; text-align: center; font: 600 13px var(--mono); background: rgb(255 255 255 / .05); color: var(--muted); }
+  .hcell.cap { background: rgb(129 254 160 / .22); color: var(--lime); }
+  .hcell.cap.hard { box-shadow: inset 0 -3px 0 var(--struggle); }
+  .hcell.now { background: rgb(122 240 254 / .14); color: var(--cyan); box-shadow: inset 0 0 0 1px rgb(122 240 254 / .5); }
+  .hcell.f1 { background: rgb(246 235 97 / .22); color: var(--yellow); }
+  .hcell.f2 { background: rgb(255 159 67 / .3); color: #ffc58a; }
+  .hcell.f3 { background: rgb(255 59 92 / .45); color: #fff; animation: throb 1.8s ease-in-out infinite; }
+  .hcell.skip { background: repeating-linear-gradient(45deg, rgb(253 43 242 / .45) 0 5px, rgb(253 43 242 / .15) 5px 10px); color: #fff; }
+  @keyframes throb { 50% { box-shadow: 0 0 14px rgb(255 59 92 / .7); } }
+  @media (prefers-reduced-motion: reduce) { .hcell.f3 { animation: none; } }
+  .help-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .help-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .help-legend .hcell { display: inline-block; width: 14px; height: 14px; min-width: 0; border-radius: 4px; animation: none; }
+  .help-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: end; height: 150px; }
+  .help-bars .gap { width: 6px; }
+  .hbar { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; gap: 2px; }
+  .hbar .stack { display: flex; flex-direction: column-reverse; gap: 2px; }
+  .hbar .seg { border-radius: 4px; }
+  .hbar .seg.f { background: var(--struggle); }
+  .hbar .seg.s { background: var(--skipped); }
+  .hbar .n { font: 600 12px var(--mono); }
+  .hbar label { font: 600 11px var(--mono); color: var(--muted); margin-top: 4px; }
+  .hbar .on { font-size: 11px; color: var(--cyan); }
+
+  /* Small windows: let the page scroll instead of squeezing every panel. */
+  @media (max-width: 1280px) {
+    .dash-body { grid-template-columns: minmax(0, 1fr) 300px; }
+    .dash-pot .pot-grid { grid-template-columns: 190px minmax(0, 1fr); }
+  }
+  @media (max-width: 1100px), (max-height: 700px) {
+    body.dashboard-view { height: auto; overflow: auto; }
+    .dash { height: auto; min-height: 100vh; }
+    .dash-body { grid-template-columns: minmax(0, 1fr); }
+    .dash-pot { height: 80vh; }
+  }
+  @media (max-width: 900px) {
+    .dash { grid-template-columns: minmax(0, 1fr); }
+    .dash-side { border-right: 0; border-bottom: 1px solid var(--line); }
+    .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-pot .pot-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .row { grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 16px; }
+    .rank { width: 44px; height: 44px; font-size: 20px; }
+    .score { grid-column: 2; text-align: left; }
+    .track { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"><span></span><span></span><span></span></div>
+<canvas id="dots" aria-hidden="true"></canvas>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="topbar">
+  <div class="brand">
+    <img src="assets/org-logo.svg" alt="Logo">
+    <span class="x" id="partnerX" hidden>×</span>
+    <span class="partner" id="partner" hidden title="Click to change or remove the partner logo"><img id="partnerLogo" alt="Partner logo"></span>
+  </div>
+  <div class="pill"><span class="dot" id="pillDot"></span><span id="pillText">Offline</span></div>
+</div>
+<header>
+  <div class="clock paused" id="clock" title="Click or press Space to start and pause">
+    <span class="digits" id="clockDigits" role="timer"></span><span class="label" id="clockLabel">Ready</span>
+  </div>
+  <div class="title">
+    <div class="eyebrow"><span id="ctfEvent">Capture the Flag</span><span class="sep">·</span><span id="eventDate"></span></div>
+    <h1 id="ctfTitle">Operation Lighthouse</h1>
+    <div class="subtitle" id="ctfSubtitle">Secure the Supply Chain</div>
+    <div class="stats" id="stats">Waiting for players</div>
+    <div class="latest" id="latest"></div>
+  </div>
+  <div class="join" id="join" title="Click to change this link">
+    <div class="qr" id="joinQr"></div>
+    <div class="join-text"><div class="label" id="joinLabel"></div><div class="url" id="joinUrl"></div><div class="hint" id="joinNote"></div></div>
+    <div class="card-ctl" id="cardCtl">
+      <button data-step="-1" title="Previous code (holds it)" aria-label="Previous code">‹</button>
+      <button id="cardPause"></button>
+      <button data-step="1" title="Next code (holds it)" aria-label="Next code">›</button>
+    </div>
+  </div>
+</header>
+
+<div class="stage">
+<section class="pot" id="pot">
+  <div class="pot-box">
+    <div class="pot-head">
+      <div>
+        <div class="pot-title">Shared Pot</div>
+        <div class="pot-amount" id="potRemaining">10,000<small>remaining</small></div>
+      </div>
+      <div class="pot-meta" id="potMeta">Spent: 0 · Start: 10,000</div>
+    </div>
+    <div class="pot-grid">
+      <div class="pot-gauge">
+        <div class="pot-bar">
+          <div class="pot-fill" id="potFill"></div>
+          <div class="pot-mark" id="potGoldMark"><span>Gold</span></div>
+          <div class="pot-mark" id="potSilverMark"><span>Silver</span></div>
+        </div>
+        <div class="pot-tier" id="potTier">Tier: gold</div>
+        <div class="pot-teams">
+          <h3>Bought by team</h3>
+          <ul id="potCards"></ul>
+          <div class="pot-empty" id="potEmpty">No purchases yet.</div>
+        </div>
+      </div>
+      <div class="pot-cards">
+        <h3 class="pot-ledger-title">Purchases</h3>
+        <div class="pot-actions" id="potActions">
+          <button id="potToggle" title="Show or hide the pot in this run">Disable pot</button>
+          <select id="potTeam" title="Teams appear here as they join the lab"><option value="">Team…</option></select>
+          <select id="potCard">
+            <option>A2</option><option>A3</option><option>A4</option><option>A5</option><option>A6</option><option>A7</option><option>A8</option>
+            <option>B1</option><option>B2</option><option>B3</option><option>B4</option>
+            <option>E1</option><option>E2</option><option>E3</option><option>E4</option><option>E5</option>
+          </select>
+          <select id="potKind">
+            <option value="hint">hint</option>
+            <option value="solution">answer key</option>
+          </select>
+          <input id="potCost" placeholder="Cost override">
+          <button id="potBuy">Buy</button>
+          <button id="potUndo">Undo</button>
+        </div>
+        <div class="pot-feedback" id="potFeedback"></div>
+        <div class="pot-feedback pot-warn" id="potWarn"></div>
+        <div class="pot-lines-wrap">
+          <table class="pot-lines" id="potLinesTable">
+            <thead><tr><th title="Untick to stop counting a purchase">On</th><th>Time</th><th>Team</th><th>Card</th><th>Kind</th><th>Cost</th></tr></thead>
+            <tbody id="potLines"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <aside class="overview" id="overview" hidden>
+    <div class="overview-title">Top 20</div>
+    <ol id="mini"></ol>
+  </aside>
+  <ol class="board" id="board"></ol>
+  <div class="empty" id="empty">
+    <h2 id="emptyTitle">Waiting for the first player</h2>
+    <div id="emptyBody"></div>
+  </div>
+</main>
+</div>
+<p class="note">Ranked by flags captured, then bonus points<span id="rankNote"></span>, then least time from start to last capture.
+  Bonus points: A 1 (+1 for the smallest image) · B 1 per correct answer · C, D and E 1 each.</p>
+<section class="team" aria-label="Lanternfish team here today">
+  <span class="team-label" id="teamLabel">Lanternfish team<br>here today</span>
+  <ul id="teamList"></ul>
+</section>
+
+<footer>
+  <div>
+    <div><span class="dot" id="dot"></span><span id="status">Not connected</span></div>
+    <div class="tip">Click a player to rename or hide them.</div>
+  </div>
+  <div class="controls">
+    <section class="dash-section" id="secCtf">
+      <h3>CTF</h3>
+      <div class="ctl-group">
+        <select id="ctfSelect" title="Which CTF this dashboard controls"></select>
+        <button id="ctfEdit" title="Title, track, invites, pot, Lanternfish team and links for this CTF">Settings</button>
+        <button id="ctfNew" title="Set up another CTF, to run alongside this one">New CTF</button>
+        <button id="ctfStream" hidden></button>
+      </div>
+      <div class="ctf-info" id="ctfInfo"></div>
+    </section>
+    <section class="dash-section" id="secSession">
+      <h3>Session</h3>
+      <div class="ctl-group">
+        <label title="Countdown length: 90 (minutes), 1:30 or 1:30:00">Time
+          <input id="clockSet" value="1:00:00" spellcheck="false">
+        </label>
+        <button id="clockGo">Start</button>
+        <button id="clockReset">Reset</button>
+        <span class="dash-clock" id="dashClock"></span>
+      </div>
+    </section>
+    <section class="dash-section" id="secReplay">
+      <h3>Replay</h3>
+      <div class="ctl-group">
+      <div class="scrub" id="scrub" hidden>
+        <button id="replayPlay" title="Pause or play the replay">Pause</button>
+        <input type="range" id="replaySeek" min="0" max="1000" step="1" value="0" title="Drag to jump anywhere in the replay; the bright stretch is the countdown">
+        <span class="scrub-time" id="replayTime"></span>
+      </div>
+        <button id="load" title="Instruqt log export (.json), saved CLI output (.txt), or an activity report (.csv) for names">Load file</button>
+      </div>
+    </section>
+    <section class="dash-section" id="secViews">
+      <h3>Views</h3>
+      <div class="ctl-group">
+        <button id="joinEdit" title="Change the join link and the survey link">Links</button>
+      <select id="topN" title="How many players to show">
+        <option value="split">Top 5 + overview</option>
+        <option value="5">Top 5</option>
+        <option value="10">Top 10</option>
+        <option value="20">Top 20</option>
+        <option value="999">Everyone</option>
+      </select>
+      <select id="nameMode" title="How names from the activity report are shown">
+        <option value="initial">First name + initial</option>
+        <option value="full">Full name</option>
+        <option value="first">First name only</option>
+      </select>
+      <button id="unhide" hidden>Show hidden</button>
+      <button id="partnerEdit" title="Show a partner company's logo next to the host's">Partner logo</button>
+      <button id="partnerTile" title="Put the partner logo on a white tile, for logos that don't read well on dark backgrounds">Logo tile: off</button>
+      <button id="openPublic" title="Open a public-facing view without the control menu">Open public view</button>
+      <button id="fullscreen">Full screen</button>
+      </div>
+    </section>
+    <section class="dash-section" id="secTest">
+      <h3>Test Ending</h3>
+      <div class="ctl-group">
+        <button id="partyTest" title="Preview the end: confetti and the podium, without stopping the clock or freezing the board">Test ending</button>
+      </div>
+    </section>
+    <section class="dash-section" id="secExport">
+      <h3>Export</h3>
+      <div class="ctl-group">
+        <button id="exportRun" title="Download a report of every participant's workflow (also saved under reports/)">Export report</button>
+      </div>
+    </section>
+  </div>
+</footer>
+<div class="dash" id="dash" hidden>
+  <aside class="dash-side" id="dashSide">
+    <div class="dash-brand">
+      <img src="assets/org-logo.svg" alt="Logo">
+      <small>Leaderboard dashboard</small>
+    </div>
+    <nav class="dash-nav" id="dashNav">
+      <button type="button" data-tab="overview">Overview</button>
+      <button type="button" data-tab="help">Who needs help <span class="help-badge" id="helpBadge" hidden></span></button>
+    </nav>
+  </aside>
+  <div class="dash-main">
+    <div class="dash-head">
+      <div>
+        <h1 id="dashTitle">Operation Lighthouse</h1>
+        <p id="dashSub"></p>
+      </div>
+      <div class="dash-head-actions" id="dashActions"></div>
+    </div>
+    <div class="dash-kpis">
+      <div class="kpi" id="kpiPot"><div class="kpi-top"><span class="kpi-icon">◆</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
+        <div class="kpi-label">Shared pot</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
+      <div class="kpi" id="kpiPlayers"><div class="kpi-top"><span class="kpi-icon">●</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
+        <div class="kpi-label">Players</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
+      <div class="kpi" id="kpiFlags"><div class="kpi-top"><span class="kpi-icon">⚑</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
+        <div class="kpi-label">Flags captured</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
+      <div class="kpi" id="kpiClock"><div class="kpi-top"><span class="kpi-icon">◷</span></div>
+        <div class="kpi-label">Countdown</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
+    </div>
+    <div class="dash-body">
+      <div class="dash-pot" id="dashPot"></div>
+      <div class="dash-help" id="dashHelp" hidden>
+        <section class="help-panel">
+          <h2><span>Needs a check-in · <b id="helpCount">0</b></span><span>most urgent first</span></h2>
+          <div class="help-cards" id="helpCards"></div>
+          <p class="help-note" id="helpNote"></p>
+        </section>
+        <section class="help-panel">
+          <h2><span>Every team, stage by stage</span><span>number = failed checks on that stage</span></h2>
+          <div class="help-grid-wrap"><table class="help-grid" id="helpGrid"></table></div>
+          <div class="help-legend">
+            <span><i class="hcell cap"></i>Captured</span>
+            <span><i class="hcell cap hard"></i>Captured after 3+ fails</span>
+            <span><i class="hcell now"></i>On it now</span>
+            <span><i class="hcell f1"></i>1 fail</span>
+            <span><i class="hcell f2"></i>2 fails</span>
+            <span><i class="hcell f3"></i>3+ fails</span>
+            <span><i class="hcell skip"></i>Skipped</span>
+          </div>
+        </section>
+        <section class="help-panel">
+          <h2><span>Where the room is struggling</span><span>failed checks and skips per stage</span></h2>
+          <div class="help-bars" id="helpBars"></div>
+        </section>
+      </div>
+      <div class="dash-controls" id="dashControls"></div>
+    </div>
+  </div>
+</div>
+<dialog id="ctfDialog">
+  <form method="dialog" id="ctfForm">
+    <h2 id="ctfFormTitle">CTF settings</h2>
+    <fieldset>
+      <legend>Event</legend>
+      <label data-new>Short name, used in its address <input name="slug" pattern="[a-z0-9][a-z0-9\-]*" placeholder="demo-nov"></label>
+      <label>Title <input name="title" required></label>
+      <label>Subtitle <input name="subtitle"></label>
+      <label>Line above the title <input name="event"></label>
+      <label>Kind
+        <select name="mode"><option value="live">Live: stream an Instruqt track</option><option value="replay">Replay of a saved run</option></select>
+      </label>
+      <label title="Its labs, stages and bonus challenges">Game <select name="game"></select></label>
+      <label class="check" title="Lanternfish and Instruqt accounts are left off the board unless this is on">
+        <input type="checkbox" name="includeStaff"> Show staff accounts (for test runs)</label>
+    </fieldset>
+    <fieldset data-mode="live">
+      <legend>Live</legend>
+      <label>Tracks <input name="track" placeholder="team-slug/track-slug, separated by spaces"></label>
+      <label title="Pick up an event that's already running by starting before it began">Log starts
+        <input name="since" placeholder="4h, 90m, or 2026-11-12T13:00:00+00:00"></label>
+      <label>Invites, for player names <input name="invites" placeholder="invite IDs or links, separated by spaces"></label>
+      <label class="check"><input type="checkbox" name="streaming"> Stream and record this event</label>
+    </fieldset>
+    <fieldset data-mode="replay">
+      <legend>Replay</legend>
+      <label>Report folder or log file <input name="replay" placeholder="reports/ctf-run-2026-10-19"></label>
+      <label>Speed <input name="speed" type="number" min="0" step="any" title="0 opens at the end, paused"></label>
+      <label>Countdown started <input name="countdown" placeholder="11:29, or a date and time"></label>
+      <label>Countdown minutes <input name="minutes" type="number" min="1" step="any"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Shared pot</legend>
+      <label class="check"><input type="checkbox" name="potEnabled"> Run the shared hint pot</label>
+      <label>Start <input name="potStart" type="number" min="0" step="1"></label>
+      <label>Gold from <input name="potGold" type="number" min="0" step="1"></label>
+      <label>Silver from <input name="potSilver" type="number" min="0" step="1"></label>
+    </fieldset>
+    <fieldset class="wide">
+      <legend>On screen</legend>
+      <label>Team label <input name="teamLabel" placeholder="Lanternfish team here today"></label>
+      <label>Lanternfish team, one per line: name | role | image
+        <textarea name="team" rows="4" placeholder="Marina Reyes | Staff Developer Relations Engineer | assets/team/marina-reyes.png"></textarea></label>
+      <label>Join link <input name="linkJoin" placeholder="https://"></label>
+      <label>Survey link <input name="linkSurvey" placeholder="https://"></label>
+    </fieldset>
+    <p class="form-error" id="ctfFormError"></p>
+    <div class="form-actions">
+      <button type="button" id="ctfCancel">Cancel</button>
+      <button class="primary" id="ctfSave" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+<button id="menuToggle"></button>
+<input type="file" id="file" accept=".json,.txt,.log,.csv" multiple hidden>
+<input type="file" id="partnerFile" accept="image/*" hidden>
+
+<script>
+(() => {
+  // The game being scored comes from the CTF's profile (games.py); opened as a file, it is Operation Lighthouse.
+  // Stages are numbered across labs, Lab A's first, and a sandbox's lab is worked out from the stage names its
+  // setup prints, so "Stage 0 complete!" from Lab B counts as Lab B's first stage.
+  const LIGHTHOUSE = {
+    labs: [{ name: '', stages: ['Recon', 'Harden the Fortress', 'Patch the Pipes', 'Trust but Verify', 'Bonus Round'] }],
+    bonus: { lab: 0, stage: 4 },
+    bonus_names: { A: 'Smallest Image', B: 'SBOM Detective', C: 'Sign Your Own', D: 'Write a Policy', E: 'CI/CD Gate' }
+  };
+  function makeGame(profile) {
+    const labs = profile.labs, offsets = [], stages = [], labOf = [];
+    labs.forEach((lab, i) => { offsets.push(stages.length); for (const s of lab.stages) { stages.push(s); labOf.push(i); } });
+    const bonusStage = offsets[profile.bonus.lab] + profile.bonus.stage;
+    const bonusName = stages[bonusStage];
+    const bonusLabel = bonusName.startsWith('The ') ? 'the ' + bonusName.slice(4) : `the ${bonusName}`;
+    const multi = labs.length > 1;
+    return {
+      labs, offsets, stages, labOf, bonusStage, bonusLabel, multi, bonus: profile.bonus_names,
+      flagStages: stages.map((_, s) => s).filter(s => s !== bonusStage),
+      labFor(n, name, current) {
+        if (!multi) return 0;
+        const key = name.trim().toLowerCase();
+        const named = labs.map((lab, i) => i).filter(i => n < labs[i].stages.length && labs[i].stages[n].toLowerCase() === key);
+        if (named.length === 1) return named[0];
+        const fits = labs.map((lab, i) => i).filter(i => n < labs[i].stages.length);
+        if (fits.includes(current)) return current;
+        return fits.length === 1 ? fits[0] : null;
+      },
+      stage(lab, n) { return n < labs[lab || 0].stages.length ? offsets[lab || 0] + n : null; },
+      label(s) {
+        if (s === bonusStage) return bonusLabel;
+        const lab = labOf[s];
+        return `${multi ? labs[lab].name.split(':')[0] + ' stage' : 'Stage'} ${s - offsets[lab]}: ${stages[s]}`;
+      }
+    };
+  }
+  const BOOT_PROFILE = window.CTF_BOOT?.config?.profile || LIGHTHOUSE;
+  let GAME = { ...makeGame(BOOT_PROFILE), profile: BOOT_PROFILE };
+  // Scoring from the bonus round's assignment: A is 1 point (+1 more for the smallest image, added in build()),
+  // B is 1 point per correct SBOM answer (0-4), and C, D and E are 1 point each.
+  function bonusPoints(items) {
+    if (!items) return 0;
+    return Object.entries(items).reduce((n, [k, it]) => n + (!it.ok ? 0 : k === 'B' ? it.correct ?? 1 : 1), 0);
+  }
+  // A player whose lab was restarted has bonus results from several sandboxes; keep the best of each.
+  function bestBonus(sets) {
+    const out = {};
+    for (const items of sets) for (const [k, it] of Object.entries(items)) {
+      const cur = out[k];
+      const better = !cur || (it.ok && !cur.ok) || (it.ok === cur.ok && (
+        k === 'B' ? (it.correct ?? 0) > (cur.correct ?? 0) : k === 'A' && it.bytes && (!cur.bytes || it.bytes < cur.bytes)));
+      if (better) out[k] = it;
+    }
+    return out;
+  }
+  // Sizes as `docker images --format '{{.Size}}'` prints them: "103MB", "1.2GB", "850kB" (decimal), or KiB/MiB/GiB.
+  const UNITS = { b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3 };
+  function imageBytes(text) {
+    const r = String(text).trim().match(/^([\d.]+)\s*([kmgt]i?b|b)\b/i);
+    return r && UNITS[r[2].toLowerCase()] ? parseFloat(r[1]) * UNITS[r[2].toLowerCase()] : null;
+  }
+  // No working image of this app is under 1 MB, so smaller answers are typos or made up and can't win the size race.
+  const MIN_IMAGE_BYTES = 1e6;
+  // Accounts to hide once an activity report tells us their email.
+  const EXCLUDE_EMAIL = [/@instruqt\.com$/i, /@lanternfish\.example$/i];
+  const LINE = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+(\S+)\s+([A-Z]+):\s?(.*)$/;
+
+  const $ = id => document.getElementById(id);
+  const query = new URLSearchParams(location.search);
+  const view = query.get('view') === 'dashboard' ? 'dashboard' : 'public';
+  const canEdit = view === 'dashboard';
+  // Served by serve.py, the page belongs to one CTF and its settings are kept per CTF on the server: BOOT has them
+  // as they stood when the page loaded, saves go back in order, and other screens' changes arrive as `setting` events.
+  // Opened as a file, settings stay in this browser. Whether the menu is hidden is always this browser's own.
+  const BOOT = window.CTF_BOOT;
+  const CLIENT = Math.random().toString(36).slice(2);
+  const settings = BOOT ? { ...BOOT.settings } : null;
+  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab']);
+  let saving = Promise.resolve();
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const store = {
+    get(k, d) {
+      if (settings && !BROWSER_KEYS.has(k)) return k in settings ? settings[k] : d;
+      try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; }
+    },
+    set(k, v) {
+      if (settings && !BROWSER_KEYS.has(k)) {
+        // Names seen live are already on the server.
+        if (k === 'ctf-seen' || JSON.stringify(settings[k]) === JSON.stringify(v)) return;
+        settings[k] = v;
+        saving = saving.then(() => post('setting', { key: k, value: v, from: CLIENT })).then(res => {
+          if (!res.ok) res.text().then(t => setStatus('error', `Couldn't save ${k}: ${t}`));
+        }).catch(() => setStatus('error', `Couldn't save ${k}: the server didn't answer`));
+        return;
+      }
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    }
+  };
+  // Opened as a file, the dashboard and the public screen are windows of one browser: saved settings reach the other
+  // through storage events, and the unsaved "Test ending" preview goes over this channel.
+  const channel = !BOOT && 'BroadcastChannel' in window ? new BroadcastChannel('ctf-leaderboard') : null;
+
+  const entries = [];          // { t, p, s, m }, in arrival order
+  const seen = new Set();
+  let people = store.get('ctf-people', {});   // participant id -> { first, last, company, email } from a CSV report
+  let seenNames = store.get('ctf-seen', {});  // participant id -> { name, email } from `instruqt active-users`
+  let aliases = store.get('ctf-aliases', {}); // participant id -> custom name, or '-' to hide
+  let includeStaff = store.get('ctf-include-staff', false); // show Lanternfish and Instruqt accounts, for test runs
+  let merges = {};                            // restarted sandbox id -> original participant id, from merges.json
+  let replay = null;                          // { at, speed, wall, countdown, display } while serve.py replays a saved log
+  let potState = {
+    spent_total: 0, pot_remaining: 10000, cards_by_team: {}, tier: 'gold',
+    thresholds: { gold: 7000, silver: 4000 }, pot_start: 10000, purchases: []
+  };
+  const displayConfig = {
+    teamLabel: 'Lanternfish team\nhere today',
+    team: [
+      { name: 'Sam Okoro', role: 'Sales Engineer', image: 'assets/team/sam-okoro.jpg' },
+      { name: 'Priya Nair', role: 'Account Executive', image: 'assets/team/priya-nair.jpg' },
+      { name: 'Marina Reyes', role: 'Staff Developer Relations Engineer', image: 'assets/team/marina-reyes.png' }
+    ],
+    links: {}
+  };
+  let showHidden = false;
+  let prevSolved = new Map();
+  let prevRanks = new Map();
+  let renderTimer = null;
+
+  // ---------- log entries ----------
+  function addEntry(e) {
+    if (!e || !e.p) return;
+    const key = `${e.t}|${e.p}|${e.m}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push(e);
+    scheduleRender();
+  }
+
+  function parseLogText(text) {
+    return text.split(/\r?\n/).map(l => l.trim().match(LINE)).filter(Boolean)
+      .map(([, t, p, s, m]) => ({ t: t + 'Z', p, s, m }));
+  }
+
+  function parseLogExport(json) {
+    return (json.entries || []).map(e => ({
+      t: String(e.timestamp).slice(0, 19) + 'Z',
+      p: e.sandboxId || e.payload?.participant_id || '',
+      s: e.severity || 'INFO',
+      m: e.message || ''
+    }));
+  }
+
+  // ---------- turn log lines into progress ----------
+  function build() {
+    const players = new Map();
+    const challengeStage = new Map(); // Instruqt challenge id -> stage number
+    const captures = [];
+    // Once time is up, the board shows the game as it stood at the buzzer; later lines are kept but ignored.
+    // Checks clicked as the clock ran out still count if they finish within the grace period.
+    const cutoff = final.frozenAt && final.frozenAt + LATE_GRACE_MS;
+    const sorted = (cutoff ? entries.filter(e => Date.parse(e.t) <= cutoff) : entries.slice()).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+    const sandboxLab = new Map(), setupFor = new Map();
+    // With several labs, a player's sandboxes are joined when their invites gave the same email.
+    const joins = {};
+    if (GAME.multi) {
+      const owner = new Map(), ids = new Set(sorted.map(e => merges[e.p] || e.p));
+      for (const id of ids) {
+        const email = (personInfo(id).email || '').toLowerCase();
+        if (!email) continue;
+        if (!owner.has(email)) owner.set(email, id);
+        else if (owner.get(email) !== id) joins[id] = owner.get(email);
+      }
+    }
+
+    for (const e of sorted) {
+      const t = Date.parse(e.t);
+      const id = joins[merges[e.p] || e.p] || merges[e.p] || e.p;
+      let p = players.get(id);
+      if (!p) players.set(id, p = { id, start: t, last: t, stage: null, stageAt: t, checkAt: null, checking: null, solved: {}, skipped: {}, checks: {}, fails: {}, bonus: null, bonusBySandbox: {}, pending: {} });
+      p.last = t;
+      // An earlier lab's sandbox shutting down doesn't take a player back to it.
+      if (!GAME.multi || !p.sandbox || (sandboxLab.get(e.p) ?? 0) >= (sandboxLab.get(p.sandbox) ?? 0)) p.sandbox = e.p;
+      const m = e.m;
+      let r;
+      if ((r = m.match(/^Executing action: (setup|check|solve) for challenge: (\S+)/))) {
+        const known = challengeStage.get(r[2]);
+        if (known !== undefined && !sandboxLab.has(e.p)) sandboxLab.set(e.p, GAME.labOf[known]);
+        if (r[1] === 'setup') setupFor.set(e.p, r[2]);
+        else if (r[1] === 'solve') {
+          // A skip runs the solve script and moves on without a check, so the stage earns nothing.
+          const s = known ?? p.stage;
+          if (s !== null && !(s in p.solved)) p.skipped[s] = t;
+        } else {
+          const s = known ?? p.stage;
+          if (s !== null) p.checks[s] = (p.checks[s] || 0) + 1;
+          if (s === GAME.bonusStage) p.pending = {};
+          p.checkAt = t;
+          p.checking = s;
+        }
+      } else if ((r = m.match(/^setup-\S+: === Setting up Stage (\d+)(?::\s*([^=]*?))?\s*(?:===.*)?$/))) {
+        const lab = GAME.labFor(+r[1], r[2] || '', sandboxLab.get(e.p));
+        if (lab !== null) sandboxLab.set(e.p, lab);
+        const s = GAME.stage(lab ?? 0, +r[1]);
+        if (s !== null) {
+          if (s !== p.stage) p.stageAt = t;
+          p.stage = s;
+          if (setupFor.has(e.p)) challengeStage.set(setupFor.get(e.p), s);
+        }
+      } else if ((r = m.match(/^check-\S+: Stage (\d+) complete!/))) {
+        const s = GAME.stage(sandboxLab.get(e.p) ?? 0, +r[1]);
+        if (s === null || s === GAME.bonusStage) continue;
+        if (!(s in p.solved)) { p.solved[s] = t; captures.push({ id: p.id, what: GAME.stages[s], t }); }
+        else p.checks[s]--; // replayed in a restarted sandbox, so not a failed check
+      } else if ((r = m.match(/^check-\S+: FAIL: (.*)$/))) {
+        if (p.checking !== null) p.fails[p.checking] = { msg: r[1], t };
+      } else if ((r = m.match(/^check-\S+: Bonus ([A-E])( \([^)]*\))?: (.*)$/))) {
+        // Passed bonuses print "Bonus X (Name): ..."; misses print "Bonus X: <reason>".
+        const [, k, named, rest] = r;
+        const b = rest.match(/^(\d)\/4 correct/);
+        p.pending[k] = {
+          ok: !!named && !(b && +b[1] === 0),
+          part: b && +b[1] > 0 && +b[1] < 4,
+          correct: b ? +b[1] : null,
+          bytes: k === 'A' && named ? imageBytes(rest) : null,
+          detail: b ? `${b[1]}/4 correct` : named && !/^Completed/.test(rest) ? rest : named ? 'Completed' : rest
+        };
+      } else if ((r = m.match(/^check-\S+: Bonus challenges completed: (\d)\/5/))) {
+        const first = !p.bonus;
+        p.bonusBySandbox[e.p] = p.pending;
+        p.bonus = { count: +r[1], items: bestBonus(Object.values(p.bonusBySandbox)), t };
+        if (first) captures.push({ id: p.id, bonus: true, t });
+      }
+    }
+
+    const list = [...players.values()].map(p => {
+      const info = personInfo(p.id);
+      const flags = Object.keys(p.solved).length;
+      const times = Object.values(p.solved).concat(p.bonus ? [p.bonus.t] : []);
+      const lastCapture = times.length ? Math.max(...times) : null;
+      return {
+        ...p, info, flags,
+        // A restarted lab is still in play until its own bonus check, even with points carried over.
+        done: p.sandbox in p.bonusBySandbox,
+        bonusCount: bonusPoints(p.bonus?.items),
+        elapsed: lastCapture === null ? Infinity : (lastCapture - p.start) / 1000,
+        hidden: aliases[p.id] === '-' || (!includeStaff && (EXCLUDE_EMAIL.some(rx => rx.test(info.email || '')) || /^test$/i.test(info.company || '')))
+      };
+    });
+    // Bonus A: the smallest image among the players on the board earns one more point; ties share it.
+    const sizes = list.filter(p => !p.hidden && p.bonus?.items.A?.bytes >= MIN_IMAGE_BYTES).map(p => p.bonus.items.A.bytes);
+    const smallest = sizes.length ? Math.min(...sizes) : null;
+    for (const p of list) {
+      p.smallest = smallest !== null && !p.hidden && p.bonus?.items.A?.bytes === smallest;
+      if (p.smallest) p.bonusCount += 1;
+    }
+    const byId = new Map(list.map(p => [p.id, p]));
+    for (const c of captures) if (c.bonus) {
+      const n = byId.get(c.id).bonusCount;
+      c.what = `${n} bonus point${n === 1 ? '' : 's'}`;
+    }
+    // Stable fallback names, numbered in the order players started.
+    [...list].sort((a, b) => a.start - b.start).forEach((p, i) => { p.number = i + 1; });
+    const potOn = assignSpend(list);
+    list.sort((a, b) => b.flags - a.flags || b.bonusCount - a.bonusCount || (potOn ? a.spent - b.spent : 0) ||
+      a.elapsed - b.elapsed || a.start - b.start);
+    return { list, captures };
+  }
+
+  // With the pot on, what a team took from it breaks ties after flags and bonus points.
+  // purchases.csv names a team as the board showed it, so a purchase matches a player by any form of their name,
+  // preferring the form on screen now. A name shared by several players is left uncounted and flagged on the dashboard.
+  let potUnmatched = [];
+  function assignSpend(list) {
+    for (const p of list) p.spent = 0;
+    potUnmatched = [];
+    if (potState.enabled === false) return false;
+    const norm = s => String(s).trim().toLowerCase();
+    const shown = list.filter(p => !p.hidden);
+    const spentBy = new Map();
+    for (const b of potAtNow().active || []) spentBy.set(norm(b.team), (spentBy.get(norm(b.team)) || 0) + b.cost);
+    for (const [team, cost] of spentBy) {
+      const now = shown.filter(p => norm(displayName(p)) === team);
+      const any = now.length ? now : shown.filter(p => nameForms(p).some(n => norm(n) === team));
+      if (any.length === 1) any[0].spent += cost;
+      else if (any.length > 1) potUnmatched.push(team);
+    }
+    return true;
+  }
+
+  // ---------- names ----------
+  // A CSV report wins over names seen live; with only an email, "jane.doe@x" becomes "Jane Doe".
+  function personInfo(id) {
+    if (people[id]?.first) return people[id];
+    const seen = seenNames[id];
+    if (!seen || (!seen.email && /^<?anonymous\b/i.test(seen.name || ''))) return people[id] || {};
+    const words = (seen.name || seen.email.split('@')[0].replace(/[._+]+/g, ' ')).trim().split(/\s+/);
+    return { first: words[0] || '', last: words.slice(1).join(' '), company: people[id]?.company || '', email: seen.email || people[id]?.email || '' };
+  }
+
+  function nameForms(p) {
+    return [...new Set(['first', 'initial', 'full'].map(mode => displayName(p, mode)))];
+  }
+
+  function displayName(p, mode = $('nameMode').value) {
+    if (aliases[p.id] && aliases[p.id] !== '-') return aliases[p.id];
+    const { first, last } = p.info;
+    if (!first) return `Player ${p.number}`;
+    const cap = s => s ? s.replace(/(^|-)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s;
+    const f = cap(first);
+    if (mode === 'first' || !last) return f;
+    if (mode === 'full') return `${f} ${cap(last)}`;
+    return `${f} ${last.charAt(0).toUpperCase()}.`;
+  }
+
+  function statusLine(p) {
+    if (p.done) return `<span class="done">Mission complete</span>`;
+    if (GAME.bonusStage in p.skipped) return `Skipped ${GAME.bonusLabel}`;
+    if (p.stage === GAME.bonusStage) return `In ${GAME.bonusLabel}`;
+    if (p.stage !== null) return GAME.label(p.stage);
+    return 'Starting up the sandbox';
+  }
+
+  // ---------- render ----------
+  const fmtDuration = s => {
+    if (!Number.isFinite(s)) return '';
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h ? `${h} h ${m} min` : `${m} min`;
+  };
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  function scheduleRender() {
+    if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 150);
+  }
+
+  // In a replay the pot stands where it did at the replay's clock, so it drains along with the log.
+  // Timestamps in purchases.csv are local time, which is how Date.parse reads them without an offset.
+  function potAtNow() {
+    if (!replay) return { ...potState, active: (potState.purchases || []).filter(p => p.enabled) };
+    const now = clockNow();
+    const active = (potState.purchases || []).filter(p => p.enabled && Date.parse(p.timestamp) <= now);
+    const spent = active.reduce((n, p) => n + p.cost, 0);
+    const remaining = (Number(potState.pot_start) || 10000) - spent;
+    const { gold = 7000, silver = 4000 } = potState.thresholds || {};
+    const cards = {};
+    for (const p of active) (cards[p.team] ||= []).push(p.card);
+    return {
+      ...potState, spent_total: spent, pot_remaining: remaining, cards_by_team: cards, active, shown: active.length,
+      tier: remaining >= gold ? 'gold' : remaining >= silver ? 'silver' : 'bronze'
+    };
+  }
+  let potShown = -1;
+  function drainPotWithReplay() {
+    if (!replay || potState.enabled === false) return;
+    const n = potAtNow().shown;
+    if (n !== potShown) { potShown = n; render(); }
+  }
+
+  const numberFmt = new Intl.NumberFormat('en-GB');
+  const fmtNum = n => numberFmt.format(n ?? 0);
+  const KIND_LABEL = { hint: 'hint', solution: 'answer key' };
+
+  // Dashboard summary cards: a value, a line under it and a sparkline of how it got there.
+  function kpi(id, value, sub, series) {
+    const card = $(id);
+    card.querySelector('.kpi-value').textContent = value;
+    card.querySelector('.kpi-sub').textContent = sub;
+    const svg = card.querySelector('.spark');
+    if (!svg) return;
+    if (!series || series.length < 2) { svg.innerHTML = ''; return; }
+    const lo = Math.min(...series), hi = Math.max(...series), span = hi - lo || 1;
+    const pts = series.map((v, i) => `${(i / (series.length - 1) * 100).toFixed(1)},${(28 - (v - lo) / span * 26).toFixed(1)}`);
+    svg.innerHTML = `<polygon class="spark-fill" points="0,30 ${pts.join(' ')} 100,30"/><polyline class="spark-line" points="${pts.join(' ')}"/>`;
+  }
+  // Running count of events over time, sampled at even steps.
+  function cumulative(times, steps = 24) {
+    if (!times.length) return [];
+    const ts = times.slice().sort((a, b) => a - b);
+    const t0 = ts[0], t1 = Math.max(ts[ts.length - 1], t0 + 1);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const at = t0 + (t1 - t0) * i / steps;
+      return ts.filter(t => t <= at).length;
+    });
+  }
+  function renderPot() {
+    $('pot').hidden = potState.enabled === false && view !== 'dashboard';
+    document.body.classList.toggle('has-pot', !$('pot').hidden);
+    $('potToggle').textContent = potState.enabled === false ? 'Enable pot' : 'Disable pot';
+    if (potState.enabled === false) {
+      $('potMeta').textContent = 'Pot disabled for this run.';
+      $('potCards').innerHTML = '';
+      $('potEmpty').hidden = false;
+      $('potEmpty').textContent = 'Enable the pot to resume tracking purchases.';
+      $('potActions').hidden = !canEdit;
+      $('potLinesTable').hidden = true;
+      if (view === 'dashboard') kpi('kpiPot', 'Off', 'The pot is disabled for this CTF', []);
+      return;
+    } else {
+      $('potEmpty').textContent = 'No purchases yet.';
+      $('potLinesTable').hidden = !canEdit;
+    }
+    const s = potAtNow();
+    $('potBuy').disabled = $('potUndo').disabled = !!replay;
+    const start = Math.max(1, Number(s.pot_start) || 10000);
+    const remaining = Number(s.pot_remaining) || 0;
+    const spent = Number(s.spent_total) || 0;
+    const thresholds = s.thresholds || {};
+    const gold = Number(thresholds.gold) || 7000;
+    const silver = Number(thresholds.silver) || 4000;
+    const ratio = Math.max(0, Math.min(1, remaining / start));
+    $('potRemaining').innerHTML = `${fmtNum(remaining)}<small>remaining</small>`;
+    $('potMeta').textContent = `Spent: ${fmtNum(spent)} · Start: ${fmtNum(start)}`;
+    $('potFill').style.height = `${Math.round(ratio * 100)}%`;
+
+    const markTop = v => `${100 - Math.max(0, Math.min(100, (v / start) * 100))}%`;
+    $('potGoldMark').style.top = markTop(gold);
+    $('potSilverMark').style.top = markTop(silver);
+    $('potGoldMark').querySelector('span').textContent = `Gold ${fmtNum(gold)}`;
+    $('potSilverMark').querySelector('span').textContent = `Silver ${fmtNum(silver)}`;
+
+    const tier = (s.tier || 'gold').toLowerCase();
+    const nextDrop = tier === 'gold' ? gold - 1 : tier === 'silver' ? silver - 1 : null;
+    const tierEl = $('potTier');
+    tierEl.className = `pot-tier ${tier}`;
+    $('pot').dataset.tier = tier;
+    const label = tier.charAt(0).toUpperCase() + tier.slice(1);
+    tierEl.textContent = document.body.classList.contains('ended') ? `Final result: ${label}` : nextDrop === null
+      ? `Tier: ${tier} · lowest tier`
+      : `Tier: ${tier} · ${fmtNum(Math.max(0, remaining - nextDrop))} from next drop`;
+    if (view === 'dashboard') {
+      const bought = (s.active || []).slice().sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+      let left = start;
+      kpi('kpiPot', fmtNum(remaining), `${label} · ${fmtNum(spent)} spent of ${fmtNum(start)}`,
+        [start, ...bought.map(p => (left -= p.cost))]);
+      $('kpiPot').dataset.tier = tier;
+    }
+
+    // Teams in name order, each purchase in the order it was bought. Never sorted or totalled by spend.
+    const list = $('potCards');
+    list.innerHTML = '';
+    const byTeam = {};
+    for (const p of s.active || []) (byTeam[p.team] ||= []).push(p);
+    const teams = Object.keys(byTeam).sort((a, b) => a.localeCompare(b));
+    $('potEmpty').hidden = teams.length > 0;
+    for (const team of teams) {
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="team-name">${esc(team)}</span><span class="buys">${byTeam[team].map(p =>
+        `<span class="buy ${p.kind === 'solution' ? 'solution' : 'hint'}"><b>${esc(p.card)}</b> ${KIND_LABEL[p.kind] || esc(p.kind)} · ${fmtNum(p.cost)}</span>`
+      ).join('')}</span>`;
+      list.appendChild(li);
+    }
+    $('potActions').hidden = !canEdit;
+  }
+
+  // The team dropdowns list everyone the board shows, plus any team already in purchases.csv.
+  const CARD_CODES = ['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'B1', 'B2', 'B3', 'B4', 'E1', 'E2', 'E3', 'E4', 'E5'];
+  let rosterNames = [], teamNames = [], linesPending = false;
+  function refreshTeams() {
+    const next = [...new Set([...rosterNames, ...(potState.purchases || []).map(p => p.team)])].sort((a, b) => a.localeCompare(b));
+    if (next.join('\n') === teamNames.join('\n')) return false;
+    teamNames = next;
+    const sel = $('potTeam'), keep = sel.value;
+    sel.innerHTML = '<option value="">Team…</option>' + teamNames.map(n => `<option>${esc(n)}</option>`).join('');
+    sel.value = teamNames.includes(keep) ? keep : '';
+    return true;
+  }
+  const optionList = (values, selected) => values.map(v => `<option${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
+
+  // Each purchase is a line that can be edited or switched off. A line being edited isn't redrawn under the cursor.
+  function renderPotLines() {
+    const body = $('potLines');
+    if (!canEdit) return;
+    if (body.contains(document.activeElement)) { linesPending = true; return; }
+    linesPending = false;
+    const rows = [...(potState.purchases || [])].reverse();
+    body.innerHTML = rows.length ? '' : '<tr><td colspan="6" class="pot-empty">No purchases yet.</td></tr>';
+    for (const p of rows) {
+      const tr = document.createElement('tr');
+      tr.className = p.enabled ? '' : 'off';
+      tr.innerHTML = `
+        <td><input type="checkbox" data-f="enabled"${p.enabled ? ' checked' : ''} title="Count this purchase"></td>
+        <td title="${esc(p.timestamp)}">${esc(p.timestamp.slice(11, 16))}</td>
+        <td><select data-f="team">${optionList([...new Set([...teamNames, p.team])], p.team)}</select></td>
+        <td><select data-f="card">${optionList(CARD_CODES, p.card)}</select></td>
+        <td><select data-f="kind">${Object.entries(KIND_LABEL).map(([v, label]) =>
+          `<option value="${v}"${v === p.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
+        <td><input type="number" min="0" step="1" data-f="cost" value="${p.cost}"></td>`;
+      tr.onchange = async e => {
+        const f = e.target.dataset.f;
+        if (!f) return;
+        let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+        if (f === 'enabled') tr.classList.toggle('off', !v);
+        if (f === 'cost') {
+          v = Number(v);
+          if (e.target.value.trim() === '' || !Number.isInteger(v) || v < 0) {
+            $('potFeedback').textContent = 'Cost must be a whole number of 0 or more.';
+            e.target.value = p.cost;
+            return;
+          }
+        }
+        await potAction('update', { id: p.id, timestamp: p.timestamp, changes: { [f]: v } });
+        // The server reprices a line whose kind changed; the row keeps focus, so show the new cost here.
+        const saved = (potState.purchases || []).find(x => x.id === p.id);
+        if (saved) tr.querySelector('[data-f=cost]').value = saved.cost;
+      };
+      if (replay) tr.querySelectorAll('input, select').forEach(el => { el.disabled = true; el.title = 'Fixed by the replay'; });
+      body.appendChild(tr);
+    }
+  }
+  $('potLines').addEventListener('focusout', () => setTimeout(() => {
+    if (linesPending && !$('potLines').contains(document.activeElement)) renderPotLines();
+  }));
+  function potChanged() {
+    render();
+    refreshTeams();
+    renderPotLines();
+  }
+
+  function render() {
+    const { list, captures } = build();
+    renderPot();
+    $('potWarn').textContent = potUnmatched.length
+      ? `Not counted in the ranking: ${potUnmatched.join(', ')} matches more than one player. Rename one of them on the board.`
+      : '';
+    $('rankNote').textContent = potState.enabled === false ? '' : ', then least taken from the shared pot';
+    const hiddenCount = list.filter(p => p.hidden).length;
+    const visible = showHidden ? list : list.filter(p => !p.hidden);
+    rosterNames = visible.map(displayName);
+    if (refreshTeams()) renderPotLines();
+    const split = $('topN').value === 'split';
+    const top = visible.slice(0, split ? 5 : Number($('topN').value));
+    const board = $('board');
+
+    document.body.classList.toggle('split', split);
+    $('overview').hidden = !split || !visible.length;
+    $('mini').innerHTML = '';
+    if (split) visible.slice(0, 20).forEach((p, i) => {
+      const li = document.createElement('li');
+      li.className = `mini m${i + 1}` + (p.done ? ' done' : '');
+      li.title = `${statusLine(p).replace(/<[^>]+>/g, '')}` + (canEdit ? ' · click to rename or hide' : '');
+      li.innerHTML = `<span class="mrank">${i + 1}</span><span class="mname"></span>` +
+        `<span class="mscore">${p.flags}<small>/${GAME.flagStages.length}</small>${p.bonusCount ? ` <b>+${p.bonusCount}</b>` : ''}</span>`;
+      li.querySelector('.mname').textContent = displayName(p);
+      if (canEdit) li.onclick = () => rename(p);
+      $('mini').appendChild(li);
+    });
+
+    $('unhide').hidden = !hiddenCount;
+    $('unhide').textContent = showHidden ? 'Hide staff and hidden' : `Show hidden (${hiddenCount})`;
+
+    $('empty').hidden = visible.length > 0;
+    const flags = visible.reduce((n, p) => n + p.flags, 0);
+    const done = visible.filter(p => p.done).length;
+    $('stats').textContent = (final.frozenAt && visible.length ? 'Final results · ' : '') + (visible.length
+      ? `${visible.length} player${visible.length === 1 ? '' : 's'} · ${flags} flag${flags === 1 ? '' : 's'} captured · ${done} finished` + (hiddenCount && !showHidden ? ` · ${hiddenCount} hidden` : '')
+      : hiddenCount ? `Waiting for players · ${hiddenCount} hidden` : 'Waiting for players');
+    if (view === 'dashboard') {
+      const shown = new Set(visible.map(p => p.id));
+      const flagTimes = captures.filter(c => !c.bonus && shown.has(c.id)).map(c => c.t);
+      kpi('kpiPlayers', fmtNum(visible.length), `${done} finished` + (hiddenCount ? ` · ${hiddenCount} hidden` : ''), cumulative(visible.map(p => p.start)));
+      kpi('kpiFlags', fmtNum(flags), `${visible.reduce((n, p) => n + p.bonusCount, 0)} bonus points`, cumulative(flagTimes));
+    }
+
+    const visibleIds = new Set(visible.map(p => p.id));
+    const last = captures.filter(c => visibleIds.has(c.id)).pop();
+    const byId = new Map(list.map(p => [p.id, p]));
+    $('latest').innerHTML = last ? `Latest: <b>${esc(displayName(byId.get(last.id)))}</b> captured ${esc(last.what)} at ${clock(last.t)}` : '';
+
+    const oldPos = new Map([...board.children].map(el => [el.dataset.id, el.getBoundingClientRect().top]));
+    board.innerHTML = '';
+
+    top.forEach((p, i) => {
+      const li = document.createElement('li');
+      li.className = `row r${i + 1}` + (i < 3 && p.flags + p.bonusCount > 0 ? ' win' : '');
+      li.dataset.id = p.id;
+      li.title = `Participant ${p.id}` + (canEdit ? ' · click to rename or hide' : '');
+
+      const pips = GAME.flagStages.map(s => {
+        const tries = p.checks[s] || 0, ok = s in p.solved;
+        const misses = tries - (ok ? 1 : 0);
+        const skip = !ok && s in p.skipped;
+        const gap = GAME.multi && s && GAME.labOf[s] !== GAME.labOf[s - 1] ? ' gap' : '';
+        const tip = GAME.label(s) + (ok ? ` · captured ${clock(p.solved[s])}` : '') + (skip ? ` · skipped ${clock(p.skipped[s])}, no flag` : '') +
+          (misses ? ` · ${misses} failed check${misses === 1 ? '' : 's'}` : '');
+        const cls = ok ? ' on' : skip ? ' skip' : p.stage === s ? ' now' : '';
+        return `<span class="pip${cls}${gap}" title="${esc(tip)}"></span>`;
+      }).join('');
+      const chips = Object.entries(GAME.bonus).map(([k, name]) => {
+        const item = p.bonus?.items[k];
+        const best = k === 'A' && p.smallest;
+        const cls = (item?.ok ? (item.part ? ' part' : ' on') : '') + (best ? ' best' : '');
+        const pts = !item?.ok ? 0 : (k === 'B' ? item.correct ?? 1 : 1) + (best ? 1 : 0);
+        const skipped = !p.bonus && GAME.bonusStage in p.skipped;
+        const tip = `Bonus ${k}: ${name}` + (item ? ` · ${item.detail}` : p.done ? ' · not attempted' : skipped ? ` · ${GAME.bonusLabel} skipped` : '') +
+          (best ? ' · smallest image so far' : '') + (item ? ` · ${pts} point${pts === 1 ? '' : 's'}` : '');
+        const label = k === 'B' && item?.ok && item.correct !== null ? `${k}<sub>${item.correct}</sub>` : k;
+        return `<span class="chip${cls}${skipped ? ' skip' : ''}" title="${esc(tip)}">${label}</span>`;
+      }).join('');
+      const inBonus = p.stage === GAME.bonusStage && !p.done;
+
+      li.innerHTML = `
+        <div class="rank">${i + 1}</div>
+        <div class="who"><div class="name"></div><div class="sub"></div></div>
+        <div class="score">
+          <div class="flags">${p.flags}<small> / ${GAME.flagStages.length} flags</small>${p.bonusCount ? `<small> + ${p.bonusCount} bonus pt${p.bonusCount === 1 ? '' : 's'}</small>` : ''}</div>
+          <div class="track${GAME.flagStages.length > 5 ? ' many' : ''}">${pips}<span class="bonus${inBonus ? ' now' : ''}">${chips}</span></div>
+          <div class="time">${Number.isFinite(p.elapsed) ? `${p.done ? 'Finished in' : 'Last flag at'} ${fmtDuration(p.elapsed)}` : '&nbsp;'}</div>
+        </div>`;
+      li.querySelector('.name').textContent = displayName(p);
+      li.querySelector('.sub').innerHTML = [p.info.company && esc(p.info.company), statusLine(p)].filter(Boolean).join(' · ');
+      if (canEdit) li.onclick = () => rename(p);
+      board.appendChild(li);
+
+      const score = p.flags + p.bonusCount;
+      const moved = prevRanks.has(p.id) && prevRanks.get(p.id) !== i;
+      const scored = prevSolved.has(p.id) && prevSolved.get(p.id) < score;
+      if (moved || scored) {
+        li.classList.add('bump');
+        setTimeout(() => li.classList.remove('bump'), 2500);
+      }
+      if (scored) {
+        const box = li.getBoundingClientRect();
+        dotField.ripple(box.left + box.width / 2, box.top + box.height / 2);
+      }
+      if (oldPos.has(p.id)) {
+        const dy = oldPos.get(p.id) - li.getBoundingClientRect().top;
+        if (dy) {
+          li.style.transition = 'none';
+          li.style.transform = `translateY(${dy}px)`;
+          requestAnimationFrame(() => requestAnimationFrame(() => { li.style.transition = ''; li.style.transform = ''; }));
+        }
+      }
+    });
+    prevRanks = new Map(top.map((p, i) => [p.id, i]));
+    prevSolved = new Map(list.map(p => [p.id, p.flags + p.bonusCount]));
+    if (view === 'dashboard') { helpPlayers = visible; renderHelp(); }
+  }
+
+  // ---------- who needs help (dashboard) ----------
+  const HELP = { stuck: 3, struggle: 2, quietMin: 12 };
+  const HELP_ORDER = { stuck: 0, skip: 1, struggle: 2, watch: 3 };
+  const HELP_TAG = { stuck: 'Stuck · go now', skip: 'Skipped', struggle: 'Struggling', watch: 'Gone quiet' };
+  let helpPlayers = [];
+  let checkedIn = store.get('ctf-checked-in', {}); // participant id -> what the card said when someone went over
+  const captured = (p, s) => s === GAME.bonusStage ? !!p.bonus : s in p.solved;
+  const misses = (p, s) => Math.max(0, (p.checks[s] || 0) - (captured(p, s) ? 1 : 0));
+  const shortStage = s => s === GAME.bonusStage && GAME.multi ? 'End' : GAME.multi
+    ? GAME.labs[GAME.labOf[s]].name.split(':')[0].replace(/^Lab\s*/i, '') + (s - GAME.offsets[GAME.labOf[s]])
+    : String(s);
+
+  // Why a player might want a visit, if they do: fails on the stage they're on, a skip, or a long silence.
+  function needOf(p, now) {
+    const s = p.stage;
+    const open = s !== null && !p.done && !captured(p, s) && !(s in p.skipped);
+    const n = open ? misses(p, s) : 0;
+    const skips = Object.keys(p.skipped).map(Number).sort((a, b) => a - b);
+    const quiet = open && !final.frozenAt ? Math.floor((now - Math.max(p.stageAt, p.checkAt || 0)) / 60000) : 0;
+    const need = n >= HELP.stuck ? 'stuck' : skips.length ? 'skip' : n >= HELP.struggle ? 'struggle' : quiet >= HELP.quietMin ? 'watch' : null;
+    if (!need) return null;
+    const why = {
+      stuck: `${n} failed checks on ${GAME.label(s)}`,
+      skip: `Skipped ${skips.map(GAME.label).join(', ')}`,
+      struggle: `${n} failed checks on ${GAME.label(s)}`,
+      watch: `No check pressed for ${quiet} min`
+    }[need];
+    const total = Object.keys(p.checks).reduce((t, k) => t + misses(p, +k), 0);
+    const sig = `${need}:${s}:${total}:${skips.length}`;
+    const fail = need === 'watch' ? null : (need === 'skip' ? p.fails[skips.at(-1)] : p.fails[s]) || null;
+    return { need, why, sig, fail, open, seen: checkedIn[p.id]?.sig === sig, onFor: open ? Math.floor((now - p.stageAt) / 60000) : 0 };
+  }
+
+  function renderHelp() {
+    if (view !== 'dashboard') return;
+    const now = final.frozenAt || clockNow();
+    const flagCount = GAME.flagStages.length;
+    const needs = helpPlayers.map(p => ({ p, n: needOf(p, now) })).filter(x => x.n)
+      .sort((a, b) => a.n.seen - b.n.seen || HELP_ORDER[a.n.need] - HELP_ORDER[b.n.need] || b.n.onFor - a.n.onFor);
+    const open = needs.filter(x => !x.n.seen).length;
+    $('helpBadge').hidden = !open;
+    $('helpBadge').textContent = open;
+    $('helpCount').textContent = needs.length;
+    $('helpNote').textContent = `A team shows here after ${HELP.stuck} failed checks on one stage (red), a skip (pink), ` +
+      `${HELP.struggle} failed checks (orange), or ${HELP.quietMin} minutes on a stage without pressing Check (yellow). ` +
+      `"Checked in" greys a card out on every screen until something new happens.`;
+    $('helpCards').innerHTML = needs.map(({ p, n }) => `
+      <div class="help-card ${n.need}${n.seen ? ' seen' : ''}">
+        <div class="hc-top"><span class="hc-who">${esc(displayName(p))}</span><span class="hc-tag">${HELP_TAG[n.need]}</span></div>
+        <div class="hc-where">${p.stage === null ? 'Starting up' : n.open ? `On ${esc(GAME.label(p.stage))} for ${n.onFor} min` : `Last on ${esc(GAME.label(p.stage))}`} · ${p.flags}/${flagCount} flags</div>
+        <div class="hc-why">${esc(n.why)}</div>
+        ${n.fail ? `<div class="hc-msg" title="${esc(n.fail.msg)}">${esc(n.fail.msg)}</div>` : ''}
+        <div class="hc-act"><span>${n.seen ? `Checked in at ${clock(checkedIn[p.id].t)}` : p.checkAt ? `Last check ${clock(p.checkAt)}` : 'No check pressed yet'}</span>
+          <button type="button" data-checkin="${esc(p.id)}" data-sig="${esc(n.sig)}">${n.seen ? 'Undo' : 'Checked in'}</button></div>
+      </div>`).join('');
+
+    const stages = [...GAME.flagStages, GAME.bonusStage];
+    const gapBefore = (s, i) => i > 0 && (s === GAME.bonusStage || (GAME.multi && GAME.labOf[s] !== GAME.labOf[stages[i - 1]]));
+    const labHead = GAME.labs.map((lab, i) => {
+      const n = GAME.flagStages.filter(s => GAME.labOf[s] === i).length;
+      return (i ? '<th></th>' : '') + `<th class="lab" colspan="${n}">${esc(lab.name)}</th>`;
+    }).join('') + `<th></th><th class="lab">Bonus</th>`;
+    const cols = stages.map((s, i) => (gapBefore(s, i) ? '<th></th>' : '') +
+      `<th title="${esc(GAME.label(s))}">${s === GAME.bonusStage ? (GAME.multi ? 'End' : 'Bonus') : shortStage(s)}</th>`).join('');
+    const severity = new Map(needs.map(({ p, n }) => [p.id, n.seen ? 9 : HELP_ORDER[n.need]]));
+    const rows = [...helpPlayers].sort((a, b) => (severity.get(a.id) ?? 10) - (severity.get(b.id) ?? 10)).map(p => {
+      let total = 0;
+      const cells = stages.map((s, i) => {
+        const f = misses(p, s), ok = captured(p, s), skip = !ok && s in p.skipped;
+        total += f;
+        const cls = skip ? 'skip' : ok ? 'cap' + (f >= HELP.stuck ? ' hard' : '') : p.stage === s && !p.done
+          ? (f >= HELP.stuck ? 'f3' : f >= HELP.struggle ? 'f2' : f ? 'f1' : 'now') : '';
+        const txt = skip ? (f || '–') : ok ? (f || '✓') : f || '';
+        const tip = `${displayName(p)} · ${GAME.label(s)}` + (f ? ` · ${f} failed check${f === 1 ? '' : 's'}` : '') +
+          (skip ? ' · skipped' : '') + (p.fails[s] ? `\nLast failure: ${p.fails[s].msg}` : '');
+        return (gapBefore(s, i) ? '<td class="gap"></td>' : '') + `<td class="hcell ${cls}" title="${esc(tip)}">${txt}</td>`;
+      }).join('');
+      const skips = Object.keys(p.skipped).length;
+      const sub = p.done ? 'finished' : `${p.flags}/${flagCount} flags` + (p.stage !== null && !captured(p, p.stage) && !(p.stage in p.skipped) ? ` · on it ${Math.floor((now - p.stageAt) / 60000)} min` : '');
+      return `<tr><td class="hteam" title="${esc(displayName(p))}">${esc(displayName(p))}<small>${sub}</small></td>${cells}` +
+        `<td class="num${total >= 5 ? ' hot' : ''}">${total}</td><td class="num${skips ? ' hot' : ''}">${skips || ''}</td></tr>`;
+    }).join('');
+    const perStage = stages.map(s => ({
+      s,
+      f: helpPlayers.reduce((n, p) => n + misses(p, s), 0),
+      k: helpPlayers.filter(p => s in p.skipped && !captured(p, s)).length,
+      on: helpPlayers.filter(p => p.stage === s && !p.done && !captured(p, s)).length
+    }));
+    const hot = Math.max(4, Math.ceil(helpPlayers.length * .6));
+    const foot = perStage.map((x, i) => (gapBefore(x.s, i) ? '<td></td>' : '') + `<td class="${x.f >= hot ? 'hot' : ''}">${x.f || ''}</td>`).join('');
+    $('helpGrid').innerHTML = `<thead><tr><th class="hteam"></th>${labHead}<th></th><th></th></tr>` +
+      `<tr><th class="hteam">Team</th>${cols}<th>Fails</th><th>Skips</th></tr></thead>` +
+      `<tbody>${rows || `<tr><td class="hteam" colspan="${stages.length + 4}">Waiting for players</td></tr>`}</tbody>` +
+      `<tfoot><tr><td class="hteam">Fails per stage</td>${foot}<td></td><td></td></tr></tfoot>`;
+
+    const max = Math.max(5, ...perStage.map(x => x.f + x.k));
+    $('helpBars').innerHTML = perStage.map((x, i) => (gapBefore(x.s, i) ? '<div class="gap"></div>' : '') + `
+      <div class="hbar" title="${esc(GAME.label(x.s))}: ${x.f} failed check${x.f === 1 ? '' : 's'}, ${x.k} skip${x.k === 1 ? '' : 's'}, ${x.on} on it now">
+        <span class="n">${x.f + x.k || ''}</span>
+        <div class="stack"><div class="seg f" style="height:${x.f / max * 96}px"></div><div class="seg s" style="height:${x.k / max * 96}px"></div></div>
+        <label>${x.s === GAME.bonusStage ? (GAME.multi ? 'End' : 'Bonus') : shortStage(x.s)}</label><span class="on">${x.on ? `${x.on} on it` : '&nbsp;'}</span>
+      </div>`).join('');
+  }
+  $('helpCards').addEventListener('click', e => {
+    const b = e.target.closest('[data-checkin]');
+    if (!b) return;
+    const id = b.dataset.checkin;
+    checkedIn = { ...checkedIn };
+    if (checkedIn[id]?.sig === b.dataset.sig) delete checkedIn[id];
+    else checkedIn[id] = { sig: b.dataset.sig, t: final.frozenAt || clockNow() };
+    store.set('ctf-checked-in', checkedIn);
+    renderHelp();
+  });
+  setInterval(renderHelp, 30000);
+
+  function rename(p) {
+    const current = aliases[p.id] && aliases[p.id] !== '-' ? aliases[p.id] : displayName(p);
+    const v = prompt(`Name for participant ${p.id}\n\nLeave empty to reset, or type - to hide this player.`, current);
+    if (v === null) return;
+    const name = v.trim();
+    if (name) aliases[p.id] = name; else delete aliases[p.id];
+    if (!replay) store.set('ctf-aliases', aliases);
+    render();
+  }
+
+  // ---------- activity report CSV (names only) ----------
+  function parseCSV(text) {
+    const rows = []; let row = []; let f = ''; let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    const head = (rows.shift() || []).map(h => h.trim().replace(/^\uFEFF/, ''));
+    return rows.filter(r => r.some(v => v.trim() !== '')).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
+  }
+
+  function loadNames(text, name) {
+    const rows = parseCSV(text);
+    if (!rows.length || !('participant_id' in rows[0])) throw new Error(`${name} has no participant_id column`);
+    let n = 0;
+    for (const r of rows) {
+      if (!r.participant_id) continue;
+      const display = (r.user_display_name || '').split(' ');
+      people[r.participant_id] = {
+        first: r.form_first_name || display[0] || '',
+        last: r.form_last_name || display.slice(1).join(' '),
+        company: r.form_company_name || '',
+        email: (r.form_email || r.user_email || '').toLowerCase()
+      };
+      n++;
+    }
+    store.set('ctf-people', people);
+    return n;
+  }
+
+  async function loadFile(file) {
+    const text = await file.text();
+    if (/\.csv$/i.test(file.name) || /^\uFEFF?[^\n]*participant_id[^\n]*,/.test(text)) {
+      const n = loadNames(text, file.name);
+      render();
+      return `Loaded ${n} names from ${file.name}`;
+    }
+    const list = text.trimStart().startsWith('{') ? parseLogExport(JSON.parse(text)) : parseLogText(text);
+    if (!list.length) throw new Error(`${file.name} doesn't contain any Instruqt log lines`);
+    list.forEach(addEntry);
+    return `Loaded ${list.length} log lines from ${file.name}`;
+  }
+
+  async function loadFiles(files) {
+    if (replay) return setStatus('error', "Files can't be added to a replay. Restart serve.py without --replay to load them.");
+    for (const f of files) {
+      try {
+        const msg = await loadFile(f);
+        if (!live) setStatus('idle', msg);
+      } catch (err) { setStatus('error', err.message); }
+    }
+  }
+
+  // ---------- status ----------
+  let live = false, lastStatus = ['idle', ''];
+  function setStatus(state, message) {
+    lastStatus = [state, message];
+    $('status').textContent = message;
+    $('dot').className = `dot ${state}`;
+    $('pillDot').className = `dot ${state}`;
+    $('pillText').textContent = state === 'live' ? (replay ? 'Replay' : 'Live') : state === 'connecting' ? 'Connecting' : state === 'error' ? 'Problem' : 'Offline';
+  }
+
+  // ---------- live stream from serve.py ----------
+  function connect() {
+    live = true;
+    syncDashboardSections();
+    setStatus('connecting', 'Connecting to the local server');
+    $('emptyTitle').textContent = 'Waiting for the first player';
+    $('emptyBody').innerHTML = 'Progress appears here as soon as someone starts the track.';
+    const es = new EventSource('events');
+    es.addEventListener('status', ev => { const s = JSON.parse(ev.data); setStatus(s.state, s.message); });
+    es.addEventListener('names', ev => {
+      const names = JSON.parse(ev.data);
+      if (!Object.keys(names).length) return;
+      Object.assign(seenNames, names);
+      store.set('ctf-seen', seenNames);
+      scheduleRender();
+    });
+    es.addEventListener('pot', ev => {
+      potState = JSON.parse(ev.data);
+      potChanged();
+    });
+    es.addEventListener('clock', ev => setReplayClock(JSON.parse(ev.data)));
+    es.addEventListener('config', ev => applyConfig(JSON.parse(ev.data)));
+    es.addEventListener('ctfs', ev => fillCtfs(JSON.parse(ev.data)));
+    es.addEventListener('settings', ev => Object.entries(JSON.parse(ev.data)).forEach(([k, v]) => settingArrived(k, v)));
+    es.addEventListener('setting', ev => {
+      const { key, value, from } = JSON.parse(ev.data);
+      if (from !== CLIENT) settingArrived(key, value);
+    });
+    es.addEventListener('signal', ev => {
+      const s = JSON.parse(ev.data);
+      if (s.from !== CLIENT && s.type === 'preview') previewEnding(!!s.on);
+    });
+    // The CTF's stream or replay was replaced (its track or replay settings changed): start over with the new one.
+    es.addEventListener('reload', () => setTimeout(() => location.reload(), 300));
+    es.addEventListener('reset', () => {
+      entries.length = 0;
+      seen.clear();
+      prevSolved = new Map();
+      prevRanks = new Map();
+      final = { frozenAt: null, party: false };
+      applyFinal();
+      render();
+    });
+    es.addEventListener('backlog', ev => JSON.parse(ev.data).forEach(addEntry));
+    es.addEventListener('log', ev => addEntry(JSON.parse(ev.data)));
+    es.onerror = () => setStatus('error', 'Lost the connection to serve.py, retrying');
+    pollNamesFile();
+    setInterval(pollNamesFile, 60000);
+    pollMergesFile();
+    setInterval(pollMergesFile, 15000);
+  }
+
+  // merges.json next to the page joins a restarted lab to the player's first one: { "new sandbox id": "original id" }.
+  let mergesJson = '';
+  async function pollMergesFile() {
+    try {
+      const res = await fetch('merges.json', { cache: 'no-store' });
+      const text = res.ok ? await res.text() : '{}';
+      if (text === mergesJson) return;
+      mergesJson = text;
+      merges = JSON.parse(text);
+      render();
+    } catch (err) { console.warn('merges.json:', err.message); }
+  }
+
+  // An activity report saved next to the page as names.csv is read automatically, and again whenever it changes.
+  let namesCsv = '';
+  async function pollNamesFile() {
+    try {
+      const res = await fetch('names.csv', { cache: 'no-store' });
+      if (!res.ok) return;
+      const text = await res.text();
+      if (text === namesCsv) return;
+      namesCsv = text;
+      loadNames(text, 'names.csv');
+      render();
+    } catch (err) { console.warn('names.csv:', err.message); }
+  }
+
+  // ---------- time's up: freeze, confetti, podium ----------
+  // { frozenAt: ms the countdown hit zero, party: confetti still running }. Reset clears it; Esc x3 ends the party.
+  let final = store.get('ctf-final', { frozenAt: null, party: false });
+  const LATE_GRACE_MS = 3 * 60000;
+
+  const confetti = (() => {
+    const canvas = $('confetti'), ctx = canvas.getContext('2d');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const COLORS = ['#fd2bf2', '#7af0fe', '#81fea0', '#f6eb61', '#6226fb', '#fe5b3c', '#c0a8fd', '#ffffff'];
+    const GRAVITY = .0011, DRAG = .9985;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    let w = 0, h = 0, parts = [], on = false, running = false, last = 0, nextBurst = 0;
+
+    function resize() {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = innerWidth; h = innerHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    // Mostly pops at random spots, now and then a cannon from a bottom corner.
+    function burst() {
+      const cannon = Math.random() < .25, left = Math.random() < .5;
+      const x = cannon ? (left ? 0 : w) : rand(.1, .9) * w, y = cannon ? h : rand(.12, .6) * h;
+      const n = cannon ? 90 : Math.round(rand(50, 110));
+      for (let i = 0; i < n; i++) {
+        const angle = cannon ? -rand(Math.PI * .28, Math.PI * .45) : rand(0, Math.PI * 2);
+        const speed = cannon ? rand(.9, 1.6) : rand(.15, .75), side = cannon && !left ? -1 : 1;
+        parts.push({
+          x, y, vx: Math.cos(angle) * speed * side, vy: Math.sin(angle) * speed - (cannon ? 0 : .25),
+          rot: rand(0, Math.PI * 2), vr: rand(-.012, .012), flip: rand(0, Math.PI * 2), vf: rand(.006, .016),
+          sw: rand(6, 12), sh: rand(3, 6), color: COLORS[Math.floor(Math.random() * COLORS.length)], age: 0, ttl: rand(3500, 6000)
+        });
+      }
+    }
+    function frame(now) {
+      const dt = Math.min(now - (last || now), 50);
+      last = now;
+      if (on && now >= nextBurst) { burst(); nextBurst = now + rand(300, 1100); }
+      ctx.clearRect(0, 0, w, h);
+      const drag = Math.pow(DRAG, dt);
+      parts = parts.filter(p => (p.age += dt) < p.ttl && p.y < h + 30);
+      for (const p of parts) {
+        p.vx *= drag; p.vy = p.vy * drag + GRAVITY * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.flip += p.vf * dt;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (p.ttl - p.age) / 600);
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.flip));
+        ctx.fillStyle = p.color; ctx.fillRect(-p.sw / 2, -p.sh / 2, p.sw, p.sh);
+        ctx.restore();
+      }
+      if (on || parts.length) requestAnimationFrame(frame);
+      else { running = false; ctx.clearRect(0, 0, w, h); }
+    }
+    addEventListener('resize', resize);
+    resize();
+    return {
+      run(want) {
+        on = want && !still;
+        if (on && !running) { running = true; last = 0; nextBurst = 0; requestAnimationFrame(frame); }
+      }
+    };
+  })();
+
+  // In fullscreen the browser takes Esc to exit, so it's claimed while the party runs (hold Esc still exits).
+  function lockEscape() {
+    if (final.party && document.fullscreenElement) navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+    else navigator.keyboard?.unlock?.();
+  }
+  // A preview from "Test ending" only plays the effects; it isn't saved and doesn't freeze anything.
+  function applyFinal() {
+    if (!final.preview && !replay) store.set('ctf-final', final);
+    document.body.classList.toggle('celebrate', final.party);
+    document.body.classList.toggle('ended', !!(final.frozenAt || final.party));
+    $('partyTest').textContent = final.party ? 'Stop confetti' : 'Test ending';
+    confetti.run(final.party);
+    lockEscape();
+    scheduleRender();
+  }
+  function timeUp(at) { final = { frozenAt: at, party: true }; applyFinal(); }
+  function clearFinal() { if (final.frozenAt || final.party) { final = { frozenAt: null, party: false }; applyFinal(); } }
+
+  let escPresses = [];
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !final.party) return;
+    const now = Date.now();
+    escPresses = escPresses.filter(t => now - t < 2000).concat(now);
+    if (escPresses.length >= 3) { escPresses = []; endParty(); }
+  });
+  function endParty() {
+    final = final.preview ? store.get('ctf-final', { frozenAt: null, party: false }) : { ...final, party: false };
+    applyFinal();
+  }
+  function previewEnding(on) {
+    if (on === final.party) return;
+    if (on) { final = { ...final, party: true, preview: true }; applyFinal(); }
+    else endParty();
+  }
+  $('partyTest').onclick = () => {
+    previewEnding(!final.party);
+    if (BOOT) post('signal', { type: 'preview', on: final.party, from: CLIENT }).catch(() => {});
+    else channel?.postMessage({ type: 'preview', on: final.party });
+  };
+  document.addEventListener('fullscreenchange', lockEscape);
+
+  // ---------- countdown ----------
+  // Saved as { duration, endsAt } while running and { duration, left } while paused, all in ms.
+  const DEFAULT_TIME = 60 * 60000;
+  let timer = store.get('ctf-timer', { duration: DEFAULT_TIME, left: DEFAULT_TIME });
+  // Browsers that saved the old, never-started 2.5-hour default move to the new one.
+  if (timer.duration === 150 * 60000 && !timer.endsAt && timer.left === timer.duration) timer = { duration: DEFAULT_TIME, left: DEFAULT_TIME };
+  let tick = null;
+
+  function parseDuration(text) {
+    const parts = text.trim().split(':').map(Number);
+    if (!parts.length || parts.some(n => !Number.isFinite(n) || n < 0)) return null;
+    const [h, m, s] = parts.length === 1 ? [0, parts[0], 0] : parts.length === 2 ? [parts[0], parts[1], 0] : parts;
+    const ms = ((h * 60 + m) * 60 + s) * 1000;
+    return ms > 0 ? ms : null;
+  }
+  const fmtClock = ms => {
+    const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+  };
+  // In a replay serve.py sends the log's time and speed, and the countdown runs on that clock instead.
+  // Nothing about a replayed countdown is saved, so the real one is still there afterwards.
+  const clockNow = () => replay ? Math.min(replay.range[1], replay.at + (Date.now() - replay.wall) * replay.speed) : Date.now();
+  function setReplayClock(c) {
+    const starting = !replay;
+    replay = { ...c, wall: Date.now() };
+    scrubbing = false;
+    $('eventDate').textContent = new Date(c.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (starting) {
+      final = { frozenAt: null, party: false };
+      applyFinal();
+      enterReplay();
+    }
+    syncDashboardSections();
+    saveClock();
+  }
+  function replayTimer() {
+    const { countdown } = replay;
+    const duration = countdown?.duration ?? timer.duration;
+    return !countdown || clockNow() < countdown.start ? { duration, left: duration } : { duration, endsAt: countdown.start + duration };
+  }
+  const remaining = () => Math.max(0, timer.endsAt ? timer.endsAt - clockNow() : timer.left);
+
+  // Seven-segment digits: segments a-g as bevelled bars in a 56 x 100 box, unlit ones kept faint.
+  const SEG_ON = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+  const SEGS = (() => {
+    const W = 56, H = 100, t = 11, g = 1.6, h = t / 2;
+    const across = (y, x1, x2) => `${x1},${y} ${x1 + h},${y - h} ${x2 - h},${y - h} ${x2},${y} ${x2 - h},${y + h} ${x1 + h},${y + h}`;
+    const down = (x, y1, y2) => `${x},${y1} ${x + h},${y1 + h} ${x + h},${y2 - h} ${x},${y2} ${x - h},${y2 - h} ${x - h},${y1 + h}`;
+    const x1 = h + g, x2 = W - h - g, top = h + g, mid = H / 2, bot = H - h - g;
+    return {
+      a: across(h, x1, x2), g: across(mid, x1, x2), d: across(H - h, x1, x2),
+      f: down(h, top, mid - g), b: down(W - h, top, mid - g),
+      e: down(h, mid + g, bot), c: down(W - h, mid + g, bot)
+    };
+  })();
+  const segDigit = d => `<svg viewBox="0 0 56 100" aria-hidden="true">${Object.entries(SEGS)
+    .map(([k, pts]) => `<polygon class="seg${SEG_ON[d].includes(k) ? '' : ' off'}" points="${pts}"/>`).join('')}</svg>`;
+  const segColon = '<svg viewBox="0 0 14 100" aria-hidden="true"><rect class="seg" x="1" y="26" width="12" height="12"/><rect class="seg" x="1" y="62" width="12" height="12"/></svg>';
+  let shownClock = '';
+
+  function drawClock() {
+    if (replay) timer = replayTimer();
+    const left = remaining(), running = !!timer.endsAt;
+    const text = fmtClock(left);
+    if (text !== shownClock) {
+      shownClock = text;
+      $('clockDigits').innerHTML = [...text].map(c => c === ':' ? segColon : segDigit(+c)).join('');
+      $('clockDigits').setAttribute('aria-label', text);
+    }
+    const label = !left ? "Time's up" : running ? '' : left === timer.duration ? 'Ready' : 'Paused';
+    $('clockLabel').textContent = label;
+    $('dashClock').textContent = `${text} · ${label || 'Running'}`;
+    if (view === 'dashboard') {
+      kpi('kpiClock', text, (label || 'Running') + (replay ? ' · replay clock' : ''));
+      $('kpiClock').className = 'kpi' + (!left ? ' up' : running ? ' running' : '');
+    }
+    $('clock').className = 'clock' + (!left ? ' up' : !running ? ' paused' : left <= 60000 ? ' final' : left <= 5 * 60000 ? ' low' : '');
+    $('clockGo').textContent = replay ? 'Start' : running ? 'Pause' : left && left < timer.duration ? 'Resume' : 'Start';
+    $('clockGo').disabled = !left || !!replay;
+    if (replay) {
+      if (running && !left && !final.frozenAt) timeUp(timer.endsAt);
+      if (final.frozenAt && clockNow() < final.frozenAt) clearFinal();
+      drawScrubber();
+      drainPotWithReplay();
+    } else if (running && !left) {
+      const endedAt = timer.endsAt;
+      timer = { duration: timer.duration, left: 0 };
+      saveClock();
+      timeUp(endedAt);
+    }
+  }
+  function saveClock(persist = true) {
+    if (persist && !replay) store.set('ctf-timer', timer);
+    clearInterval(tick);
+    if (timer.endsAt || replay) tick = setInterval(drawClock, 250);
+    drawClock();
+  }
+  function toggleClock() {
+    if (replay) return replayCommand(replay.paused ? 'play' : 'pause');
+    if (timer.endsAt) timer = { duration: timer.duration, left: remaining() };
+    else if (timer.left > 0) timer = { duration: timer.duration, endsAt: Date.now() + timer.left };
+    saveClock();
+  }
+  function resetClock(duration = timer.duration) {
+    if (replay) return;
+    timer = { duration, left: duration };
+    $('clockSet').value = fmtClock(duration);
+    saveClock();
+    clearFinal();
+  }
+
+  $('clockSet').value = fmtClock(timer.duration);
+  $('clockSet').onchange = () => {
+    const ms = parseDuration($('clockSet').value);
+    if (ms) resetClock(ms); else $('clockSet').value = fmtClock(timer.duration);
+  };
+  $('clockSet').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('clockGo').onclick = toggleClock;
+  $('clock').onclick = toggleClock;
+  $('clockReset').onclick = () => {
+    if (!replay) return resetClock();
+    if (confirm('Restart the replay from the beginning?')) replayCommand('restart');
+  };
+
+  // ---------- replay scrubber ----------
+  async function replayCommand(action, at) {
+    try {
+      const res = await fetch('replay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, at }) });
+      if (!res.ok) throw new Error(`The replay didn't respond (${res.status})`);
+    } catch (err) { setStatus('error', err.message); }
+  }
+  const fmtTimeOfDay = t => new Date(t).toLocaleTimeString('en-GB');
+  let scrubbing = false;
+  const seekTime = () => replay.range[0] + ($('replaySeek').value / 1000) * (replay.range[1] - replay.range[0]);
+  function setScrubTrack(now) {
+    const [a, b] = replay.range, pct = t => `${Math.max(0, Math.min(100, (t - a) / (b - a) * 100))}%`;
+    const layers = [`linear-gradient(90deg, rgb(255 255 255 / .6) ${pct(now)}, transparent ${pct(now)})`];
+    if (replay.countdown) {
+      const s = pct(replay.countdown.start), e = pct(replay.countdown.start + replay.countdown.duration);
+      layers.push(`linear-gradient(90deg, transparent ${s}, rgb(122 240 254 / .55) ${s} ${e}, transparent ${e})`);
+    }
+    $('replaySeek').style.background = `${layers.join(', ')}, var(--line)`;
+  }
+  function drawScrubber() {
+    if (!replay?.range) return;
+    const [a, b] = replay.range, now = scrubbing ? seekTime() : clockNow();
+    if (!scrubbing) $('replaySeek').value = Math.round((now - a) / (b - a) * 1000) || 0;
+    $('replayTime').textContent = fmtTimeOfDay(now);
+    $('replayPlay').textContent = replay.paused ? 'Play' : 'Pause';
+    setScrubTrack(now);
+  }
+  $('replaySeek').oninput = () => { scrubbing = true; drawScrubber(); };
+  // The thumb stays where it was dropped until serve.py's clock catches up, so it doesn't jump back meanwhile.
+  $('replaySeek').onchange = () => replayCommand('seek', Math.round(seekTime()));
+  $('replayPlay').onclick = () => replayCommand(replay.paused ? 'play' : 'pause');
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.target.closest('input, select, button, textarea')) return;
+    e.preventDefault();
+    toggleClock();
+  });
+  saveClock();
+  applyFinal();
+
+  $('eventDate').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  // ---------- background mark field ----------
+  // A field of square marks with a pointer lens,
+  // responsive pitch, and subtle color lift from text color to fill color.
+  const dotField = (() => {
+    const canvas = $('dots');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { ripple() {} };
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const settings = [
+      { min: 1160, pitch: 24, radius: 200 },
+      { min: 900, pitch: 22, radius: 175 },
+      { min: 0, pitch: 19, radius: 145 }
+    ];
+    const DOT = { size: 3.3, grow: 2.3, push: 3.8, peak: .92, hotAt: .55 };
+    const REST = .24;
+    let dots = [];
+    let w = 0, h = 0, radius = settings[0].radius;
+    let dpr = 1;
+    let color = '#9d7af6';
+    let fill = '#c0a8fd';
+    const pointer = { x: 0, y: 0 };
+    let target = null;
+    let smooth = null;
+    let anim = false;
+    let last = 0;
+
+    function activeSetting(width) {
+      return settings.find(s => width >= s.min) || settings[settings.length - 1];
+    }
+
+    function rebuildGrid(pitch) {
+      const cols = Math.ceil(w / pitch) + 1;
+      const rows = Math.ceil(h / pitch) + 1;
+      const startX = w / 2 - Math.floor(cols / 2) * pitch;
+      const startY = h / 2 - Math.floor(rows / 2) * pitch;
+      const list = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = startX + c * pitch;
+          const y = startY + r * pitch;
+          if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
+          list.push({ x, y });
+        }
+      }
+      dots = list;
+    }
+
+    function resize() {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      w = innerWidth;
+      h = innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const s = activeSetting(w);
+      radius = s.radius;
+      rebuildGrid(s.pitch);
+      const style = getComputedStyle(canvas);
+      color = style.color || color;
+      fill = style.fill || fill;
+      draw(16);
+    }
+
+    function draw(deltaMs) {
+      const frame = 1000 / 60;
+      if (target) {
+        smooth ??= { ...target };
+        const ease = 1 - Math.pow(.84, deltaMs / frame);
+        smooth.x += (target.x - smooth.x) * ease;
+        smooth.y += (target.y - smooth.y) * ease;
+        if (Math.abs(target.x - smooth.x) < .1 && Math.abs(target.y - smooth.y) < .1) {
+          smooth.x = target.x;
+          smooth.y = target.y;
+        } else {
+          anim = true;
+        }
+      } else {
+        smooth = null;
+      }
+
+      const size = DOT.size;
+      const r2 = radius * radius;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = REST;
+      ctx.fillStyle = color;
+      const active = [];
+      for (const d of dots) {
+        if (smooth) {
+          const dx = d.x - smooth.x;
+          const dy = d.y - smooth.y;
+          if (dx * dx + dy * dy < r2) {
+            active.push(d);
+            continue;
+          }
+        }
+        ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
+      }
+
+      if (smooth) {
+        let currentFill = color;
+        for (const d of active) {
+          const dx = d.x - smooth.x;
+          const dy = d.y - smooth.y;
+          const dist = Math.sqrt(dx * dx + dy * dy) || .001;
+          const f = 1 - dist / radius;
+          const e = Math.min(f * f, 1);
+          const x = d.x + (dx / dist) * e * DOT.push;
+          const y = d.y + (dy / dist) * e * DOT.push;
+          const sz = size + e * DOT.grow;
+          const tone = e > DOT.hotAt ? fill : color;
+          if (tone !== currentFill) {
+            ctx.fillStyle = currentFill = tone;
+          }
+          ctx.globalAlpha = REST + e * (DOT.peak - REST);
+          ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function frame(now) {
+      const dt = Math.min(now - (last || now), 50);
+      last = now;
+      anim = false;
+      draw(dt || 16);
+      if (!still && anim) requestAnimationFrame(frame);
+    }
+
+    function ensureAnimating() {
+      if (still) return;
+      if (!anim) {
+        anim = true;
+        requestAnimationFrame(frame);
+      }
+    }
+
+    function onMove(e) {
+      const rect = canvas.getBoundingClientRect();
+      target = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      ensureAnimating();
+    }
+
+    function onLeave() {
+      target = null;
+      ensureAnimating();
+    }
+
+    addEventListener('resize', resize);
+    addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    resize();
+    return { ripple() {} };
+  })();
+
+  // ---------- join and survey links ----------
+  // The box takes turns between the two links; from a third of the way through the countdown it stays on the survey.
+  const CARDS = {
+    join: { label: 'Join the CTF', note: '', link: 'https://example.com/join' },
+    survey: { label: 'What should we build next?', note: 'One minute · anonymous', link: 'https://example.com/feedback' }
+  };
+  const ROTATE_MS = 15000;
+  // Until the countdown starts people are still joining, so the join code stays up much longer.
+  const rotateMs = kind => !timer.endsAt && timer.left === timer.duration && kind === 'join' ? 60000 : ROTATE_MS;
+  const links = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, query.get(k) ?? store.get(`ctf-link-${k}`, c.link)]));
+  const qrCache = new Map();
+  let shownCard = null, shownAt = 0;
+
+  function renderTeam() {
+    const list = $('teamList');
+    list.innerHTML = '';
+    const label = String(displayConfig.teamLabel || 'Lanternfish team\nhere today').split('\n');
+    $('teamLabel').innerHTML = `${esc(label[0] || 'Team')}<br>${esc(label[1] || 'here today')}`;
+    const members = Array.isArray(displayConfig.team) ? displayConfig.team : [];
+    for (const m of members) {
+      if (!m?.name) continue;
+      const li = document.createElement('li');
+      const role = m.role ? `<small>${esc(m.role)}</small>` : '';
+      const image = m.image ? `<img src="${esc(m.image)}" alt="">` : '';
+      li.innerHTML = `${image}<span>${esc(m.name)}${role}</span>`;
+      list.appendChild(li);
+    }
+    $('teamList').parentElement.hidden = members.length === 0;
+  }
+
+  // The Lanternfish team on screen is set per CTF: { teamLabel, team: [{ name, role, image }] }.
+  function applyDisplay(cfg) {
+    if (!cfg) return;
+    if (cfg.teamLabel !== undefined) displayConfig.teamLabel = String(cfg.teamLabel || 'Lanternfish team\nhere today');
+    if (Array.isArray(cfg.team)) displayConfig.team = cfg.team;
+    renderTeam();
+  }
+  applyDisplay(store.get('ctf-display', null));
+
+  function qrSvg(text) {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount(), pad = 2;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + pad} ${r + pad}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${n + pad * 2} ${n + pad * 2}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#14003d" d="${d}"/></svg>`;
+  }
+
+  function fillCard(kind) {
+    const link = links[kind];
+    $('join').classList.toggle('survey', kind === 'survey');
+    $('joinLabel').textContent = CARDS[kind].label;
+    $('joinNote').textContent = CARDS[kind].note;
+    // Only break the link after a slash, never at the hyphens.
+    const parts = link.replace(/^https?:\/\//, '').replace(/\/$/, '').split(/(?<=\/)/);
+    const url = $('joinUrl');
+    url.innerHTML = parts.map(s => `<span>${esc(s)}</span>`).join('<wbr>');
+    url.style.fontSize = '';
+    for (let size = 19; size > 12 && url.scrollWidth > url.clientWidth; size--) url.style.fontSize = size - 1 + 'px';
+    try {
+      if (!qrCache.has(link)) qrCache.set(link, qrSvg(link));
+      $('joinQr').innerHTML = qrCache.get(link);
+      $('joinQr').hidden = false;
+    } catch { $('joinQr').hidden = true; }
+  }
+
+  function updateCard(force) {
+    const kinds = Object.keys(CARDS).filter(k => links[k]);
+    $('join').hidden = !kinds.length;
+    if (!kinds.length) { shownCard = null; return; }
+    // A third of the way in, late joiners are rare, so the card settles on the survey for the rest of the game.
+    const pinned = links.survey && timer.duration - remaining() >= timer.duration / 3 ? 'survey' : null;
+    let next = shownCard;
+    if (!kinds.includes(shownCard)) next = kinds[0];
+    else if (cardHeld) next = shownCard;
+    else if (pinned) next = pinned;
+    else if (Date.now() - shownAt >= rotateMs(shownCard)) next = kinds[(kinds.indexOf(shownCard) + 1) % kinds.length];
+    if (next === shownCard && !force) return;
+    const first = shownCard === null;
+    shownCard = next; shownAt = Date.now();
+    if (first || force) return fillCard(next);
+    $('join').classList.add('fade');
+    setTimeout(() => { fillCard(next); $('join').classList.remove('fade'); }, 400);
+  }
+  document.fonts.ready.then(() => shownCard && fillCard(shownCard));
+
+  // Pause holds whichever code is showing (over the rotation and the survey switch); the arrows pick one and hold it.
+  let cardHeld = store.get('ctf-card-held', false);
+  function holdCard(held) {
+    cardHeld = held;
+    store.set('ctf-card-held', held);
+    $('join').classList.toggle('held', held);
+    $('cardPause').textContent = held ? '▶' : '❚❚';
+    $('cardPause').title = held ? 'Resume switching between the codes' : 'Pause on this code';
+    $('cardPause').setAttribute('aria-label', $('cardPause').title);
+    if (!held) shownAt = Date.now();
+  }
+  function stepCard(step) {
+    const kinds = Object.keys(CARDS).filter(k => links[k]);
+    if (kinds.length < 2) return;
+    const next = kinds[(kinds.indexOf(shownCard) + step + kinds.length) % kinds.length];
+    holdCard(true);
+    shownCard = next; shownAt = Date.now();
+    $('join').classList.add('fade');
+    setTimeout(() => { fillCard(next); $('join').classList.remove('fade'); }, 250);
+  }
+  $('cardCtl').onclick = e => {
+    e.stopPropagation();
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'cardPause') holdCard(!cardHeld); else stepCard(+b.dataset.step);
+  };
+  holdCard(cardHeld);
+
+  function editLinks() {
+    for (const [kind, card] of Object.entries(CARDS)) {
+      const v = prompt(`${card.label}: link to show (leave empty to leave it out):`, links[kind]);
+      if (v === null) return;
+      links[kind] = v.trim();
+      store.set(`ctf-link-${kind}`, links[kind]);
+    }
+    updateCard(true);
+  }
+  $('join').onclick = () => {
+    if (replay || !canEdit) return;
+    if (!shownCard) return editLinks();
+    const v = prompt(`${CARDS[shownCard].label}: link to show (leave empty to leave it out):`, links[shownCard]);
+    if (v === null) return;
+    links[shownCard] = v.trim();
+    store.set(`ctf-link-${shownCard}`, links[shownCard]);
+    updateCard(true);
+  };
+  $('joinEdit').onclick = editLinks;
+  updateCard();
+  setInterval(updateCard, 1000);
+
+  // ---------- partner logo ----------
+  // Shown next to the host's, optionally on a white tile. A picked image is kept in the browser as a data URL.
+  let partnerLogo = query.get('partner') ?? store.get('ctf-partner', 'assets/partner-logo.svg');
+  let partnerTile = store.get('ctf-partner-tile', false);
+  function drawPartner() {
+    $('partner').hidden = $('partnerX').hidden = !partnerLogo;
+    $('partner').classList.toggle('tile', partnerTile);
+    $('partnerTile').textContent = `Logo tile: ${partnerTile ? 'on' : 'off'}`;
+    $('partnerTile').hidden = !partnerLogo;
+    if (partnerLogo) $('partnerLogo').src = partnerLogo;
+  }
+  $('partnerTile').onclick = () => { partnerTile = !partnerTile; store.set('ctf-partner-tile', partnerTile); drawPartner(); };
+  $('partnerLogo').onerror = () => { $('partner').hidden = $('partnerX').hidden = true; };
+  $('partnerEdit').onclick = () => $('partnerFile').click();
+  $('partnerFile').onchange = e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { partnerLogo = reader.result; store.set('ctf-partner', partnerLogo); drawPartner(); };
+    reader.readAsDataURL(file);
+  };
+  $('partner').onclick = () => {
+    if (replay || !canEdit || !confirm('Remove the partner logo from the screen? Use "Partner logo" in the menu to add one again.')) return;
+    partnerLogo = '';
+    store.set('ctf-partner', '');
+    drawPartner();
+  };
+  drawPartner();
+
+  // ---------- replay mode ----------
+  // A replay shows the event as it was: the countdown follows the log, and the partner logo, links and
+  // player renames come from the run's replay.json (or stay as they are). Players can still be renamed
+  // or hidden for the replay, but nothing a replay changes is saved.
+  function enterReplay() {
+    document.body.classList.add('replay');
+    for (const id of ['clockSet', 'clockGo', 'joinEdit', 'load', 'partnerEdit', 'partnerTile']) {
+      $(id).disabled = true;
+      $(id).title = 'Fixed by the replay';
+    }
+    $('clockReset').textContent = 'Restart replay';
+    $('clockReset').title = 'Play the replay again from the beginning';
+    $('clock').title = 'The countdown follows the replay. Click or press Space to pause or play it.';
+    $('scrub').hidden = false;
+    $('join').title = $('partner').title = '';
+    $('clockSet').value = fmtClock(replay.countdown?.duration ?? timer.duration);
+    const d = replay.display || {};
+    if (d.links) { Object.assign(links, d.links); updateCard(true); }
+    if ('partner' in d) partnerLogo = d.partner;
+    if ('partnerTile' in d) partnerTile = d.partnerTile;
+    if (d.aliases) aliases = { ...d.aliases };
+    drawPartner();
+    render();
+    setStatus(...lastStatus);
+  }
+
+  // What export saves as replay.json. Without a replay, the start is worked out from the countdown as it
+  // stands, which is only right if it wasn't paused.
+  function replaySettings() {
+    const start = replay?.countdown?.start ??
+      (final.frozenAt ? final.frozenAt - timer.duration : timer.endsAt ? timer.endsAt - timer.duration : null);
+    return {
+      countdown: start ? new Date(start).toISOString() : null,
+      minutes: (replay?.countdown?.duration ?? timer.duration) / 60000,
+      display: { partner: partnerLogo, partnerTile, links: { ...links }, aliases: { ...aliases } }
+    };
+  }
+
+  // ---------- menu ----------
+  function setMenu(hidden) {
+    if (view === 'dashboard') hidden = false;
+    if (!canEdit) hidden = true;
+    document.body.classList.toggle('menu-hidden', hidden);
+    store.set('ctf-menu-hidden', hidden);
+    const t = $('menuToggle');
+    t.textContent = hidden ? '☰' : '✕';
+    t.title = hidden ? 'Show the menu (M)' : 'Hide the menu (M)';
+    t.setAttribute('aria-label', t.title);
+  }
+  setMenu(store.get('ctf-menu-hidden', false));
+  document.body.classList.toggle('public-view', view === 'public');
+  document.body.classList.toggle('dashboard-view', view === 'dashboard');
+  const footer = document.querySelector('footer');
+  if (view === 'dashboard') {
+    $('dash').hidden = false;
+    const status = footer.firstElementChild;
+    status.classList.add('dash-status');
+    $('dashSide').append($('secCtf'), status);
+    $('dashActions').append($('fullscreen'), $('openPublic'));
+    $('openPublic').classList.add('primary');
+    $('dashPot').append($('pot'));
+    $('dashControls').append(footer);
+    const showTab = tab => {
+      $('dashPot').hidden = tab === 'help';
+      $('dashHelp').hidden = tab !== 'help';
+      $('dashNav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+      store.set('ctf-dash-tab', tab);
+      renderHelp();
+    };
+    $('dashNav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
+    showTab(new URLSearchParams(location.search).get('tab') || store.get('ctf-dash-tab', 'overview'));
+  }
+  new ResizeObserver(() => document.body.style.setProperty('--footer-h', footer.offsetHeight + 'px')).observe(footer);
+  $('menuToggle').onclick = () => { if (view !== 'dashboard') setMenu(!document.body.classList.contains('menu-hidden')); };
+  document.addEventListener('keydown', e => {
+    if (!canEdit || view === 'dashboard') return;
+    if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea')) return;
+    setMenu(!document.body.classList.contains('menu-hidden'));
+  });
+
+  // ---------- which CTF ----------
+  // Each CTF has its own address, /c/<name>/, so several screens can show different CTFs at once.
+  let ctfConfig = BOOT?.config || null;
+  const fmtSince = s => {
+    const t = Date.parse(s);
+    return Number.isNaN(t) ? s : new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  };
+  function applyConfig(cfg) {
+    if (!cfg) return;
+    ctfConfig = cfg;
+    if (cfg.profile && JSON.stringify(cfg.profile) !== JSON.stringify(GAME.profile)) {
+      GAME = { ...makeGame(cfg.profile), profile: cfg.profile };
+      scheduleRender();
+    }
+    $('ctfTitle').textContent = cfg.title || 'Capture the Flag';
+    $('ctfSubtitle').textContent = cfg.subtitle || '';
+    $('ctfSubtitle').hidden = !cfg.subtitle;
+    $('ctfEvent').textContent = cfg.event || 'Capture the Flag';
+    document.title = `${cfg.title || cfg.slug} · ${view === 'dashboard' ? 'Dashboard' : 'Leaderboard'}`;
+    const isLive = cfg.mode === 'live';
+    $('dashTitle').textContent = cfg.title || cfg.slug;
+    $('dashSub').textContent = isLive
+      ? `Live from ${cfg.track}${cfg.streaming ? ', recording' : ', not recording'}.`
+      : `Replay of ${cfg.replay}.`;
+    $('ctfStream').hidden = !isLive;
+    $('ctfStream').textContent = cfg.streaming ? 'Stop recording' : 'Start recording';
+    $('ctfStream').title = cfg.streaming ? 'Stop streaming the track logs into this CTF' : 'Stream the track logs into this CTF and record them';
+    $('ctfInfo').textContent = (isLive
+      ? `Live · ${cfg.track} · from ${fmtSince(cfg.since)}${cfg.streaming ? '' : ' · not recording'}`
+      : `Replay · ${cfg.replay}`) + (cfg.pot?.enabled ? ` · pot ${fmtNum(cfg.pot.start)}` : ' · no pot');
+  }
+  function fillCtfs(list) {
+    if (!BOOT) return;
+    const items = list.some(c => c.slug === BOOT.slug) ? list : [...list, { slug: BOOT.slug, title: ctfConfig?.title || BOOT.slug, mode: ctfConfig?.mode }];
+    $('ctfSelect').innerHTML = items.map(c => `<option value="${esc(c.slug)}"${c.slug === BOOT.slug ? ' selected' : ''}>` +
+      `${esc(c.title)} (${esc(c.slug)}${c.mode === 'replay' ? ', replay' : c.streaming === false ? ', not recording' : ''})</option>`).join('');
+  }
+  $('ctfSelect').onchange = e => { location.href = `/c/${encodeURIComponent(e.target.value)}/?view=dashboard`; };
+  async function saveConfig(changes) {
+    const res = await post('config', { changes });
+    const text = await res.text();
+    if (!res.ok) throw new Error(text || `Saving failed (${res.status})`);
+    applyConfig(JSON.parse(text));
+  }
+  $('ctfStream').onclick = () => saveConfig({ streaming: !ctfConfig.streaming }).catch(err => setStatus('error', err.message));
+
+  let formIsNew = false;
+  const ctfForm = $('ctfForm'), F = ctfForm.elements;
+  function showModeFields() {
+    ctfForm.querySelectorAll('[data-mode]').forEach(el => { el.hidden = el.dataset.mode !== F.mode.value; });
+  }
+  F.mode.onchange = showModeFields;
+  // Picking a game fills in its tracks, unless other tracks have been typed in.
+  const GAMES = BOOT?.games || {};
+  const gameTracks = name => (GAMES[name]?.labs || []).map(l => l.track).filter(Boolean).join(' ');
+  F.game.onchange = () => {
+    const typed = F.track.value.trim();
+    const presetTracks = Object.keys(GAMES).map(gameTracks);
+    if (gameTracks(F.game.value) && (!typed || presetTracks.includes(typed) || typed === 'lanternfish-labs/ctf-operation-lighthouse')) {
+      F.track.value = gameTracks(F.game.value);
+    }
+  };
+  function openCtfForm(isNew) {
+    formIsNew = isNew;
+    // A new CTF starts from this one's settings, less what is particular to the day.
+    const c = isNew ? { ...ctfConfig, title: '', since: '4h', invites: [], streaming: true, replay: '', countdown: '' } : ctfConfig;
+    $('ctfFormTitle').textContent = isNew ? 'New CTF' : `Settings for ${BOOT.slug}`;
+    ctfForm.querySelector('[data-new]').hidden = !isNew;
+    F.slug.required = isNew;
+    F.slug.value = '';
+    for (const k of ['title', 'subtitle', 'event', 'mode', 'track', 'since', 'replay', 'countdown']) F[k].value = c[k] ?? '';
+    const custom = typeof c.game === 'object' && c.game;
+    F.game.innerHTML = Object.keys(GAMES).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('') +
+      (custom ? '<option value="custom">its own profile</option>' : '');
+    F.game.value = custom ? 'custom' : c.game || 'lighthouse';
+    F.includeStaff.checked = !isNew && includeStaff;
+    F.invites.value = (c.invites || []).join(' ');
+    F.streaming.checked = !!c.streaming;
+    F.speed.value = c.speed ?? 0;
+    F.minutes.value = c.minutes ?? 60;
+    F.potEnabled.checked = !!c.pot?.enabled;
+    F.potStart.value = c.pot?.start ?? '';
+    F.potGold.value = c.pot?.gold ?? '';
+    F.potSilver.value = c.pot?.silver ?? '';
+    F.teamLabel.value = String(displayConfig.teamLabel || '').split('\n').join(' | ');
+    F.team.value = (displayConfig.team || []).map(m => [m.name, m.role || '', m.image || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
+    F.linkJoin.value = links.join || '';
+    F.linkSurvey.value = links.survey || '';
+    showModeFields();
+    $('ctfFormError').textContent = '';
+    $('ctfDialog').showModal();
+  }
+  ctfForm.onsubmit = async e => {
+    e.preventDefault();
+    const num = el => el.value === '' ? undefined : Number(el.value);
+    const config = {
+      title: F.title.value.trim(), subtitle: F.subtitle.value.trim(), event: F.event.value.trim() || 'Capture the Flag',
+      mode: F.mode.value, track: F.track.value.trim(), since: F.since.value.trim(), invites: F.invites.value.trim(),
+      game: F.game.value === 'custom' ? undefined : F.game.value,
+      streaming: F.streaming.checked, replay: F.replay.value.trim(), speed: num(F.speed) ?? 0,
+      countdown: F.countdown.value.trim(), minutes: num(F.minutes) ?? 60,
+      pot: { enabled: F.potEnabled.checked, start: num(F.potStart), gold: num(F.potGold), silver: num(F.potSilver) }
+    };
+    const display = {
+      teamLabel: F.teamLabel.value.split('|').map(s => s.trim()).filter(Boolean).join('\n') || 'Lanternfish team\nhere today',
+      team: F.team.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n]) => n)
+        .map(([name, role = '', image = '']) => ({ name, role, image }))
+    };
+    const newLinks = { join: F.linkJoin.value.trim(), survey: F.linkSurvey.value.trim() };
+    try {
+      if (formIsNew) {
+        const res = await post('/api/ctfs', { slug: F.slug.value.trim().toLowerCase(), config });
+        if (!res.ok) throw new Error(await res.text());
+        const base = `/c/${(await res.json()).slug}/`;
+        await post(base + 'setting', { key: 'ctf-display', value: display });
+        await post(base + 'setting', { key: 'ctf-include-staff', value: F.includeStaff.checked });
+        for (const [k, v] of Object.entries(newLinks)) await post(base + 'setting', { key: `ctf-link-${k}`, value: v });
+        location.href = base + '?view=dashboard';
+        return;
+      }
+      store.set('ctf-display', display);
+      applyDisplay(display);
+      includeStaff = F.includeStaff.checked;
+      store.set('ctf-include-staff', includeStaff);
+      render();
+      for (const [k, v] of Object.entries(newLinks)) { links[k] = v; store.set(`ctf-link-${k}`, v); }
+      updateCard(true);
+      await saving;
+      await saveConfig(config);
+      $('ctfDialog').close();
+    } catch (err) { $('ctfFormError').textContent = err.message; }
+  };
+  $('ctfCancel').onclick = () => $('ctfDialog').close();
+  $('ctfEdit').onclick = () => openCtfForm(false);
+  $('ctfNew').onclick = () => openCtfForm(true);
+  if (!BOOT) $('secCtf').hidden = true;
+  else {
+    applyConfig(BOOT.config);
+    fillCtfs(BOOT.ctfs || []);
+    if (canEdit) post('select', {}).catch(() => {});
+  }
+
+  // ---------- wiring ----------
+  $('topN').value = store.get('topN', 'split');
+  $('topN').onchange = () => { store.set('topN', $('topN').value); render(); };
+  $('nameMode').value = store.get('nameMode', 'initial');
+  $('nameMode').onchange = () => { store.set('nameMode', $('nameMode').value); render(); };
+  $('load').onclick = () => $('file').click();
+  $('file').onchange = e => { loadFiles([...e.target.files]); e.target.value = ''; };
+  $('unhide').onclick = () => { showHidden = !showHidden; render(); };
+  $('exportRun').onclick = async () => {
+    if (!live) return setStatus('error', 'Exporting needs serve.py. Without it, run: python3 ctf_report.py <log file>');
+    const btn = $('exportRun');
+    btn.disabled = true;
+    try {
+      const res = await fetch('export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          people, seen: seenNames, aliases, cutoff: final.frozenAt ? final.frozenAt + LATE_GRACE_MS : null, replay: replaySettings(),
+          spent: Object.fromEntries(build().list.filter(p => p.spent).map(p => [p.id, p.spent]))
+        })
+      });
+      if (!res.ok) throw new Error(await res.text() || `Export failed (${res.status})`);
+      const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'ctf-run.zip';
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setStatus('live', `Exported ${name}, also saved under reports/`);
+    } catch (err) { setStatus('error', err.message); }
+    finally { btn.disabled = false; }
+  };
+  $('openPublic').onclick = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('view');
+    window.open(url.toString(), '_blank', 'noopener');
+  };
+  $('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  document.addEventListener('fullscreenchange', () => document.body.classList.toggle('fs', !!document.fullscreenElement));
+  if (!canEdit) {
+    $('openPublic').hidden = true;
+    $('join').title = '';
+  }
+  async function potAction(action, payload = {}) {
+    try {
+      const res = await fetch('pot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...payload })
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(text || `Pot action failed (${res.status})`);
+      potState = text ? JSON.parse(text) : potState;
+      potChanged();
+      $('potFeedback').textContent = { undo: 'Last purchase removed.', buy: 'Purchase recorded.', update: 'Saved.' }[action] || '';
+    } catch (err) {
+      $('potFeedback').textContent = err.message;
+      setStatus('error', err.message);
+    }
+  }
+  $('potBuy').onclick = () => {
+    const team = $('potTeam').value;
+    if (!team) {
+      $('potFeedback').textContent = 'Pick a team first.';
+      return;
+    }
+    const rawCost = $('potCost').value.trim();
+    const cost = rawCost ? Number(rawCost) : null;
+    if (rawCost && (!Number.isInteger(cost) || cost < 0)) {
+      $('potFeedback').textContent = 'Cost override must be a non-negative whole number.';
+      return;
+    }
+    potAction('buy', { team, card: $('potCard').value, kind: $('potKind').value, cost, exact: true });
+  };
+  $('potUndo').onclick = () => potAction('undo');
+  $('potToggle').onclick = () => potAction('toggle', { enabled: potState.enabled === false });
+
+  function syncDashboardSections() {
+    const replayReady = !live || !!replay;
+    const replaySection = $('secReplay');
+    if (!replaySection) return;
+    replaySection.style.opacity = replayReady ? '1' : '.55';
+    for (const id of ['replayPlay', 'replaySeek', 'load']) {
+      const el = $(id);
+      if (el) el.disabled = !replayReady;
+    }
+  }
+
+  const drop = $('empty');
+  ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+  document.addEventListener('drop', e => loadFiles([...e.dataTransfer.files]));
+
+  window.__loadLog = text => parseLogText(text).forEach(addEntry); // handy for testing from the console
+
+  if (location.protocol.startsWith('http')) connect();
+  else {
+    setStatus('idle', 'Opened as a file: no live updates');
+    $('emptyTitle').textContent = 'Load an Instruqt log';
+    $('emptyBody').innerHTML = 'For live updates, run <code>python3 serve.py</code> in this folder and open <code>http://localhost:8000</code>.<br>Or drop a log export (.json) here, or use "Load file" in the menu, to load it once.';
+  }
+  renderTeam();
+  channel?.addEventListener('message', ({ data }) => {
+    if (data?.type === 'preview') previewEnding(!!data.on);
+  });
+  // A setting changed on another screen showing this CTF.
+  function applySetting(key, v) {
+    if (key === 'ctf-timer' && !replay) { timer = v; $('clockSet').value = fmtClock(timer.duration); saveClock(false); }
+    else if (key === 'ctf-final' && !replay && !final.preview) { final = v; applyFinal(); }
+    else if (key === 'topN' || key === 'nameMode') { $(key).value = v; render(); }
+    else if (key === 'ctf-aliases' && !replay) { aliases = v || {}; render(); }
+    else if (key === 'ctf-include-staff') { includeStaff = !!v; render(); }
+    else if (key === 'ctf-checked-in') { checkedIn = v || {}; renderHelp(); }
+    else if (key === 'ctf-people') { people = v || {}; render(); }
+    else if (key === 'ctf-partner') { partnerLogo = v; drawPartner(); }
+    else if (key === 'ctf-partner-tile') { partnerTile = v; drawPartner(); }
+    else if (key === 'ctf-card-held') holdCard(v);
+    else if (key === 'ctf-display') applyDisplay(v);
+    else if (key.startsWith('ctf-link-')) { links[key.slice(9)] = v; updateCard(true); }
+  }
+  function settingArrived(key, value) {
+    if (!settings || JSON.stringify(settings[key]) === JSON.stringify(value)) return;
+    if (value === null) delete settings[key]; else settings[key] = value;
+    if (value !== null) applySetting(key, value);
+  }
+  addEventListener('storage', e => {
+    if (settings || !e.key || e.newValue === null) return;
+    try { applySetting(e.key, JSON.parse(e.newValue)); } catch {}
+  });
+  syncDashboardSections();
+  render();
+})();
+</script>
+</body>
+</html>

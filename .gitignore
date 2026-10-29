@@ -1,0 +1,17 @@
+# Local state: every CTF's settings, recorded logs, names and purchases.
+ctf.db
+ctf.db-*
+
+# Participant names and emails, and exported runs that carry them.
+names.csv
+reports/
+
+# Per-event working files at the top level.
+merges.json
+purchases.csv
+missing-lines.txt
+
+.backup-before-multi-ctf/
+__pycache__/
+*.pyc
+.DS_Store

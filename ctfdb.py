@@ -1,0 +1,322 @@
+"""The CTF database: every event's settings, its recorded log lines and names, hint purchases and screen settings.
+
+One SQLite file (ctf.db next to this file, or $CTF_DB) holds any number of CTFs, so several can run side by side
+with different settings. Each CTF is a row in `ctfs` with a JSON config; everything else is keyed by its slug.
+Only the standard library is used.
+"""
+import csv
+import json
+import os
+import re
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import games
+
+ROOT = Path(__file__).resolve().parent
+DB_PATH = Path(os.getenv("CTF_DB", ROOT / "ctf.db"))
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+MODES = ("live", "replay")
+# Filled in when a CTF is read, never stored.
+DERIVED = ("slug", "created", "profile")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS ctfs (slug TEXT PRIMARY KEY, created TEXT NOT NULL, config TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS log (
+    ctf TEXT NOT NULL, t TEXT NOT NULL, p TEXT NOT NULL, s TEXT NOT NULL, m TEXT NOT NULL,
+    PRIMARY KEY (ctf, t, p, m)
+);
+CREATE TABLE IF NOT EXISTS names (ctf TEXT NOT NULL, pid TEXT NOT NULL, name TEXT, email TEXT, PRIMARY KEY (ctf, pid));
+CREATE TABLE IF NOT EXISTS purchases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ctf TEXT NOT NULL, timestamp TEXT NOT NULL,
+    team TEXT NOT NULL, card TEXT NOT NULL, kind TEXT NOT NULL, cost INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS purchases_by_ctf ON purchases (ctf, id);
+CREATE TABLE IF NOT EXISTS settings (ctf TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (ctf, key));
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+def default_config():
+    return {
+        "title": "Operation Lighthouse",
+        "subtitle": "Secure the Supply Chain",
+        "event": "Capture the Flag",
+        "mode": "live",
+        # The game being scored: a preset in games.py, or a profile of its own.
+        "game": games.DEFAULT,
+        # Live: the tracks to stream (separated by spaces or commas), where to start, invites to read names from,
+        # and whether to stream at all.
+        "track": "lanternfish-labs/ctf-operation-lighthouse",
+        "since": "4h",
+        "invites": [],
+        "streaming": True,
+        # Replay: a report folder, log export or saved CLI output, and how to play it.
+        "replay": "",
+        "speed": 0,
+        "countdown": "",
+        "minutes": 60,
+        "pot": {
+            "enabled": True,
+            "start": int(os.getenv("POT_START", "10000")),
+            "gold": int(os.getenv("POT_GOLD_THRESHOLD", "7000")),
+            "silver": int(os.getenv("POT_SILVER_THRESHOLD", "4000")),
+        },
+        "archived": False,
+    }
+
+
+_ready = set()
+
+
+def connect(path=None):
+    path = Path(path or DB_PATH)
+    conn = sqlite3.connect(path, timeout=15)
+    conn.row_factory = sqlite3.Row
+    if path not in _ready:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.executescript(SCHEMA)
+        _ready.add(path)
+    return conn
+
+
+def slugify(text):
+    slug = re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:63]
+    return slug or "ctf"
+
+
+def absolute_since(value, now=None):
+    """A duration like 4h or 90m becomes the UTC time that long ago, so a restart picks up from the same point."""
+    text = str(value or "").strip()
+    parts = re.findall(r"(\d+)\s*([dhms])", text)
+    if not text or not parts or "".join(n + u for n, u in parts) != re.sub(r"\s+", "", text):
+        return text
+    units = {"d": "days", "h": "hours", "m": "minutes", "s": "seconds"}
+    delta = sum((timedelta(**{units[u]: int(n)}) for n, u in parts), timedelta())
+    return ((now or datetime.now(timezone.utc)) - delta).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def merge_config(base, changes):
+    out = {**base, **{k: v for k, v in changes.items() if k not in ("pot", *DERIVED)}}
+    out["pot"] = {**base.get("pot", {}), **(changes.get("pot") or {})}
+    return out
+
+
+def tracks(cfg):
+    return [t for t in re.split(r"[\s,]+", str(cfg.get("track") or "")) if t]
+
+
+def check_config(cfg):
+    if cfg["mode"] not in MODES:
+        raise ValueError(f"mode must be one of: {', '.join(MODES)}")
+    if cfg["mode"] == "live" and not tracks(cfg):
+        raise ValueError("A live CTF needs a track (team-slug/track-slug)")
+    cfg["track"] = " ".join(tracks(cfg))
+    games.profile(cfg.get("game"))
+    if cfg["mode"] == "replay" and not str(cfg.get("replay") or "").strip():
+        raise ValueError("A replay needs a report folder or log file to play")
+    if isinstance(cfg.get("invites"), str):
+        cfg["invites"] = [i for i in re.split(r"[\s,]+", cfg["invites"]) if i]
+    pot = cfg["pot"]
+    for key in ("start", "gold", "silver"):
+        pot[key] = int(pot[key])
+    if not pot["start"] >= pot["gold"] >= pot["silver"] >= 0:
+        raise ValueError("The pot needs start >= gold >= silver >= 0")
+    cfg["speed"] = float(cfg.get("speed") or 0)
+    cfg["minutes"] = float(cfg.get("minutes") or 60)
+    return cfg
+
+
+def _row(r):
+    cfg = merge_config(default_config(), json.loads(r["config"]))
+    return {"slug": r["slug"], "created": r["created"], **cfg, "profile": games.profile(cfg["game"])}
+
+
+def list_ctfs(include_archived=True):
+    with connect() as conn:
+        rows = [_row(r) for r in conn.execute("SELECT * FROM ctfs ORDER BY created, slug")]
+    return [r for r in rows if include_archived or not r["archived"]]
+
+
+def get_ctf(slug):
+    with connect() as conn:
+        r = conn.execute("SELECT * FROM ctfs WHERE slug = ?", (slug,)).fetchone()
+    return _row(r) if r else None
+
+
+def display_defaults():
+    """Screen settings a new CTF starts with: the Lanternfish team and the links in display-config.json."""
+    path = ROOT / "display-config.json"
+    try:
+        cfg = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    out = {"ctf-display": {"teamLabel": cfg.get("teamLabel", "Lanternfish team\nhere today"), "team": cfg.get("team", [])}}
+    for key, link in (cfg.get("links") or {}).items():
+        out[f"ctf-link-{key}"] = link
+    return out
+
+
+def create_ctf(slug, config):
+    slug = slugify(slug)
+    if not SLUG.fullmatch(slug):
+        raise ValueError("Name a CTF with letters, digits and hyphens")
+    cfg = check_config(merge_config(default_config(), config))
+    if cfg["mode"] == "live":
+        cfg["since"] = absolute_since(cfg["since"])
+    created = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with connect() as conn:
+        if conn.execute("SELECT 1 FROM ctfs WHERE slug = ?", (slug,)).fetchone():
+            raise ValueError(f"There is already a CTF called {slug}")
+        conn.execute("INSERT INTO ctfs (slug, created, config) VALUES (?, ?, ?)", (slug, created, json.dumps(cfg)))
+        for key, value in display_defaults().items():
+            conn.execute("INSERT OR IGNORE INTO settings (ctf, key, value) VALUES (?, ?, ?)", (slug, key, json.dumps(value)))
+    return get_ctf(slug)
+
+
+def update_ctf(slug, changes):
+    current = get_ctf(slug)
+    if not current:
+        raise ValueError(f"No CTF called {slug}")
+    base = {k: v for k, v in current.items() if k not in DERIVED}
+    cfg = check_config(merge_config(base, changes))
+    if cfg["mode"] == "live" and "since" in changes:
+        cfg["since"] = absolute_since(cfg["since"])
+    with connect() as conn:
+        conn.execute("UPDATE ctfs SET config = ? WHERE slug = ?", (json.dumps(cfg), slug))
+    return get_ctf(slug)
+
+
+def delete_ctf(slug):
+    with connect() as conn:
+        for table in ("log", "names", "purchases", "settings"):
+            conn.execute(f"DELETE FROM {table} WHERE ctf = ?", (slug,))
+        conn.execute("DELETE FROM ctfs WHERE slug = ?", (slug,))
+
+
+def get_meta(key, default=None):
+    with connect() as conn:
+        r = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return r["value"] if r else default
+
+
+def set_meta(key, value):
+    with connect() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                     (key, value))
+
+
+def current_slug():
+    """The CTF last picked in a dashboard, else the newest one that isn't archived."""
+    ctfs = list_ctfs(include_archived=False)
+    picked = get_meta("current")
+    if any(c["slug"] == picked for c in ctfs):
+        return picked
+    return ctfs[-1]["slug"] if ctfs else None
+
+
+# ---------- recorded log lines and names ----------
+
+def add_log(slug, entries):
+    """Record log entries ({t, p, s, m}); returns how many were new."""
+    with connect() as conn:
+        before = conn.total_changes
+        conn.executemany("INSERT OR IGNORE INTO log (ctf, t, p, s, m) VALUES (?, ?, ?, ?, ?)",
+                         [(slug, e["t"], e["p"], e["s"], e["m"]) for e in entries])
+        return conn.total_changes - before
+
+
+def load_log(slug):
+    with connect() as conn:
+        return [dict(r) for r in conn.execute("SELECT t, p, s, m FROM log WHERE ctf = ? ORDER BY t, rowid", (slug,))]
+
+
+def last_log_time(slug):
+    with connect() as conn:
+        r = conn.execute("SELECT max(t) AS t FROM log WHERE ctf = ?", (slug,)).fetchone()
+    return r["t"]
+
+
+def save_names(slug, names):
+    with connect() as conn:
+        conn.executemany(
+            "INSERT INTO names (ctf, pid, name, email) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(ctf, pid) DO UPDATE SET name = excluded.name, email = excluded.email",
+            [(slug, pid, n.get("name", ""), n.get("email", "")) for pid, n in names.items()])
+
+
+def load_names(slug):
+    with connect() as conn:
+        return {r["pid"]: {"name": r["name"] or "", "email": r["email"] or ""}
+                for r in conn.execute("SELECT pid, name, email FROM names WHERE ctf = ?", (slug,))}
+
+
+# ---------- screen settings (what the page used to keep in the browser) ----------
+
+def get_settings(slug):
+    with connect() as conn:
+        return {r["key"]: json.loads(r["value"]) for r in conn.execute("SELECT key, value FROM settings WHERE ctf = ?", (slug,))}
+
+
+def set_setting(slug, key, value):
+    with connect() as conn:
+        if value is None:
+            conn.execute("DELETE FROM settings WHERE ctf = ? AND key = ?", (slug, key))
+        else:
+            conn.execute("INSERT INTO settings (ctf, key, value) VALUES (?, ?, ?) "
+                         "ON CONFLICT(ctf, key) DO UPDATE SET value = excluded.value", (slug, key, json.dumps(value)))
+
+
+# ---------- hint purchases ----------
+
+def list_purchases(slug):
+    with connect() as conn:
+        return [{**dict(r), "enabled": bool(r["enabled"])} for r in conn.execute(
+            "SELECT id, timestamp, team, card, kind, cost, enabled FROM purchases WHERE ctf = ? ORDER BY id", (slug,))]
+
+
+def add_purchase(slug, timestamp, team, card, kind, cost, enabled=True):
+    with connect() as conn:
+        cur = conn.execute("INSERT INTO purchases (ctf, timestamp, team, card, kind, cost, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                           (slug, timestamp, team, card, kind, int(cost), int(bool(enabled))))
+        return cur.lastrowid
+
+
+def update_purchase(slug, row_id, fields):
+    cols = {k: v for k, v in fields.items() if k in ("team", "card", "kind", "cost", "enabled")}
+    if "enabled" in cols:
+        cols["enabled"] = int(bool(cols["enabled"]))
+    if not cols:
+        return
+    with connect() as conn:
+        conn.execute(f"UPDATE purchases SET {', '.join(f'{k} = ?' for k in cols)} WHERE ctf = ? AND id = ?",
+                     (*cols.values(), slug, row_id))
+
+
+def delete_purchase(slug, row_id):
+    with connect() as conn:
+        conn.execute("DELETE FROM purchases WHERE ctf = ? AND id = ?", (slug, row_id))
+
+
+def import_purchases(slug, path, replace=False, warn=None):
+    """Read a purchases.csv (timestamp,team,card,kind,cost[,enabled]); rows that don't parse are skipped."""
+    import pot
+
+    rows = pot.parse_csv(path, warn=warn)
+    with connect() as conn:
+        if replace:
+            conn.execute("DELETE FROM purchases WHERE ctf = ?", (slug,))
+        conn.executemany("INSERT INTO purchases (ctf, timestamp, team, card, kind, cost, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         [(slug, r["timestamp"], r["team"], r["card"], r["kind"], r["cost"], int(r["enabled"])) for r in rows])
+    return len(rows)
+
+
+def export_purchases(slug, path):
+    rows = list_purchases(slug)
+    with Path(path).open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["timestamp", "team", "card", "kind", "cost", "enabled"])
+        for r in rows:
+            writer.writerow([r["timestamp"], r["team"], r["card"], r["kind"], r["cost"], "yes" if r["enabled"] else "no"])
+    return len(rows)
