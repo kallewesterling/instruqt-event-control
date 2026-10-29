@@ -20,7 +20,7 @@ PRESETS = {
         "title": "Operation Riptide",
         "labs": [
             {"name": "Lab A: The Hunt", "track": "lanternfish-labs/riptide-dive",
-             "stages": ["Recon", "The Roundtable", "Foundations", "The Hard Way"]},
+             "stages": ["Recon", "Deliberations", "Clear the Room", "The Roundtable"]},
             {"name": "Lab B: The Unmasking", "track": "lanternfish-labs/riptide-trench",
              "stages": ["Fresh Start", "The Swap", "The Suffix", "The Hidden Layer", "The Audit", "The Endgame"]},
         ],
@@ -114,7 +114,7 @@ class Game:
         return self.offsets[lab] + number if number < len(self.labs[lab]["stages"]) else None
 
     def label(self, s):
-        """"Stage 2: Foundations", or "Lab B stage 1: The Swap" when there are several labs, or the bonus's name."""
+        """"Stage 2: Clear the Room", or "Lab B stage 1: The Swap" when there are several labs, or the bonus's name."""
         if s is None:
             return "an unknown stage"
         if s == self.bonus_stage:
