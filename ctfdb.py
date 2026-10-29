@@ -242,6 +242,13 @@ def load_log(slug):
         return [dict(r) for r in conn.execute("SELECT t, p, s, m FROM log WHERE ctf = ? ORDER BY t, rowid", (slug,))]
 
 
+def log_summary():
+    """Every CTF with recorded log lines: how many, and the first and last line's time."""
+    with connect() as conn:
+        return {r["ctf"]: {"lines": r["n"], "first": r["first"], "last": r["last"]} for r in conn.execute(
+            "SELECT ctf, count(*) AS n, min(t) AS first, max(t) AS last FROM log GROUP BY ctf")}
+
+
 def last_log_time(slug):
     with connect() as conn:
         r = conn.execute("SELECT max(t) AS t FROM log WHERE ctf = ?", (slug,)).fetchone()
@@ -321,6 +328,15 @@ def import_purchases(slug, path, replace=False, warn=None):
         conn.executemany("INSERT INTO purchases (ctf, timestamp, team, card, kind, cost, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)",
                          [(slug, r["timestamp"], r["team"], r["card"], r["kind"], r["cost"], int(r["enabled"])) for r in rows])
     return len(rows)
+
+
+def copy_purchases(source, target):
+    """Make target's purchases the same as source's, for a replay of a recorded run."""
+    with connect() as conn:
+        conn.execute("DELETE FROM purchases WHERE ctf = ?", (target,))
+        conn.execute("INSERT INTO purchases (ctf, timestamp, team, card, kind, cost, enabled) "
+                     "SELECT ?, timestamp, team, card, kind, cost, enabled FROM purchases WHERE ctf = ? ORDER BY id",
+                     (target, source))
 
 
 def export_purchases(slug, path):

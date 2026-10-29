@@ -864,6 +864,9 @@ def main():
             entries += ctfdb.load_log(ctf["slug"])
             sources.append(f"{ctf['slug']} in {ctfdb.DB_PATH.name}")
         else:
+            if ctf["replay"].startswith("ctf:"):
+                raise SystemExit(f"{ctf['slug']} is a replay of the recording of {ctf['replay'][4:]}. "
+                                 f"Use --ctf {ctf['replay'][4:]} instead.")
             raise SystemExit(f"{ctf['slug']} is a replay of {ctf['replay']}. Pass that folder's log.txt instead.")
     paths = [Path(p) for p in args.logs] or ([] if args.fetch or ctf else [latest_run()] if latest_run() else [])
     if not paths and not args.fetch and not ctf:

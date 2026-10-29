@@ -580,6 +580,21 @@
   .dash-controls #replaySeek { width: auto; flex: 1; min-width: 0; }
   .dash-controls .scrub { flex: 1 1 100%; }
 
+  /* A replay says so on every screen, so a recording is never taken for the live room. */
+  .rec-badge {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; pointer-events: none;
+    font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
+    color: #ffc2b4; background: rgb(254 91 60 / .18); border: 1px solid var(--orange); border-radius: 999px; padding: 7px 14px;
+  }
+  .rec-badge[hidden] { display: none; }
+  .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+  .runs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgb(255 255 255 / .03); }
+  .runs li.here { border-color: var(--accent-highlight); }
+  .runs .run-title { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .runs .run-meta { grid-column: 1; font: 12px var(--mono); color: var(--muted); }
+  .runs button { grid-row: 1 / span 2; grid-column: 2; }
+  .runs:empty::before { content: "Nothing recorded yet."; color: var(--muted); font-size: 13px; }
   .dash-nav { display: grid; gap: 4px; }
   .dash-nav button {
     display: flex; justify-content: space-between; align-items: center; text-align: left;
@@ -697,6 +712,7 @@
   </div>
   <div class="pill"><span class="dot" id="pillDot"></span><span id="pillText">Offline</span></div>
 </div>
+<div class="rec-badge" id="recBadge" hidden></div>
 <header>
   <div class="clock paused" id="clock" title="Click or press Space to start and pause">
     <span class="digits" id="clockDigits" role="timer"></span><span class="label" id="clockLabel">Ready</span>
@@ -855,6 +871,10 @@
       <div class="ctl-group">
         <button id="partyTest" title="Preview the end: confetti and the podium, without stopping the clock or freezing the board">Test ending</button>
       </div>
+    </section>
+    <section class="dash-section" id="secRuns" hidden>
+      <h3>Recorded runs</h3>
+      <ul class="runs" id="runList"></ul>
     </section>
     <section class="dash-section" id="secExport">
       <h3>Export</h3>
@@ -2525,6 +2545,8 @@
   // or hidden for the replay, but nothing a replay changes is saved.
   function enterReplay() {
     document.body.classList.add('replay');
+    $('recBadge').hidden = false;
+    $('recBadge').textContent = `Replay of a recording · ${new Date(replay.range[0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
     for (const id of ['clockSet', 'clockGo', 'joinEdit', 'load', 'partnerEdit', 'partnerTile']) {
       $(id).disabled = true;
       $(id).title = 'Fixed by the replay';
@@ -2606,6 +2628,7 @@
     const t = Date.parse(s);
     return Number.isNaN(t) ? s : new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   };
+  const replaySource = r => String(r || '').startsWith('ctf:') ? `the recording of ${r.slice(4)}` : r;
   function applyConfig(cfg) {
     if (!cfg) return;
     ctfConfig = cfg;
@@ -2628,13 +2651,13 @@
     $('dashTitle').textContent = cfg.title || cfg.slug;
     $('dashSub').textContent = isLive
       ? `Live from ${cfg.track}${cfg.streaming ? ', recording' : ', not recording'}.`
-      : `Replay of ${cfg.replay}.`;
+      : `Replay of ${replaySource(cfg.replay)}.`;
     $('ctfStream').hidden = !isLive;
     $('ctfStream').textContent = cfg.streaming ? 'Stop recording' : 'Start recording';
     $('ctfStream').title = cfg.streaming ? 'Stop streaming the track logs into this CTF' : 'Stream the track logs into this CTF and record them';
     $('ctfInfo').textContent = (isLive
       ? `Live · ${cfg.track} · from ${fmtSince(cfg.since)}${cfg.streaming ? '' : ' · not recording'}`
-      : `Replay · ${cfg.replay}`) + (!cfg.pot?.enabled ? ' · no pot' : cfg.pot.flag_value
+      : `Replay · ${replaySource(cfg.replay)}`) + (!cfg.pot?.enabled ? ' · no pot' : cfg.pot.flag_value
         ? ` · pot ${fmtNum(cfg.pot.earn_start)} + ${fmtNum(cfg.pot.flag_value)} a flag`
         : ` · pot ${fmtNum(cfg.pot.start)}`);
   }
@@ -2828,6 +2851,44 @@
   };
   $('potUndo').onclick = () => potAction('undo');
   $('potToggle').onclick = () => potAction('toggle', { enabled: potState.enabled === false });
+
+  // Every run recorded in the database. Replaying one opens it as its own CTF in a new tab; this board carries on.
+  const fmtRunDate = t => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  async function loadRuns() {
+    if (!BOOT || view !== 'dashboard') return;
+    let runs;
+    try { runs = await (await fetch('/api/runs')).json(); } catch { return; }
+    $('secRuns').hidden = false;
+    $('runList').innerHTML = runs.map(r => `
+      <li class="${r.slug === BOOT.slug ? 'here' : ''}">
+        <span class="run-title" title="${esc(r.slug)}">${esc(r.title)}${r.subtitle ? ` · ${esc(r.subtitle)}` : ''}</span>
+        <span class="run-meta">${esc(fmtRunDate(r.first))} · ${fmtDuration(r.minutes * 60) || 'under a minute'} · ` +
+          `${r.players} player${r.players === 1 ? '' : 's'} · ${r.flags} flag${r.flags === 1 ? '' : 's'}${r.streaming ? ' · still recording' : ''}</span>
+        <button type="button" data-run="${esc(r.slug)}" data-title="${esc(r.title)}" data-date="${esc(fmtRunDate(r.first))}" data-target="${esc(r.replay)}"
+          title="Open a replay of this run as its own CTF, ${esc(r.replay)}">${r.replay_exists ? 'Replay again' : 'Replay'}</button>
+      </li>`).join('');
+  }
+  $('runList').onclick = async e => {
+    const b = e.target.closest('[data-run]');
+    if (!b) return;
+    const { run, title, date, target } = b.dataset;
+    if (!confirm(`Replay "${title}" from ${date}?\n\nIt opens in a new tab as its own CTF, ${target}, marked as a recording. ` +
+      `This board isn't touched and keeps running.`)) return;
+    const tab = window.open('', '_blank');
+    try {
+      const res = await post(`/api/runs/${encodeURIComponent(run)}/replay`, {});
+      if (!res.ok) throw new Error(await res.text());
+      const ctf = await res.json();
+      if (tab) tab.location.href = `/c/${ctf.slug}/?view=dashboard`;
+      else location.href = `/c/${ctf.slug}/?view=dashboard`;
+      loadRuns();
+    } catch (err) {
+      tab?.close();
+      setStatus('error', `Couldn't start the replay: ${err.message}`);
+    }
+  };
+  loadRuns();
+  setInterval(loadRuns, 60000);
 
   function syncDashboardSections() {
     const replayReady = !live || !!replay;

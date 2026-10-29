@@ -291,11 +291,11 @@ class Replay:
     With speed 0 the replay opens at the end, paused, and plays at 20x if started.
     """
 
-    def __init__(self, hub, path, speed, countdown=None, minutes=60, display=None):
-        self.hub, self.name, self.display = hub, Path(path).name, display or {}
+    def __init__(self, hub, entries, name, speed, countdown=None, minutes=60, display=None):
+        self.hub, self.name, self.display = hub, name, display or {}
         self.speed, self.paused = (speed, False) if speed > 0 else (20, True)
         self.stopped = False
-        self.entries = read_log_file(path)
+        self.entries = entries
         self.times = [datetime.fromisoformat(e["t"]) for e in self.entries]
         self.window, self.countdown = None, None
         if countdown and self.entries:
@@ -420,6 +420,8 @@ class Event:
         return self.hub.cfg
 
     def start_replay(self, ctf):
+        if ctf["replay"].startswith(RECORDED):
+            return self.start_recorded_replay(ctf)
         log = resolve(ctf["replay"])
         folder = log if log.is_dir() else log.parent
         if log.is_dir():
@@ -435,7 +437,21 @@ class Event:
             return
         countdown = ctf["countdown"] or settings.get("countdown")
         minutes = ctf["minutes"] if ctf["countdown"] else settings.get("minutes") or ctf["minutes"]
-        self.replayer = Replay(self.hub, log, ctf["speed"], countdown, minutes, settings.get("display"))
+        self.replayer = Replay(self.hub, read_log_file(log), log.name, ctf["speed"], countdown, minutes, settings.get("display"))
+        threading.Thread(target=self.replayer.run, daemon=True).start()
+
+    def start_recorded_replay(self, ctf):
+        """Play back a run recorded in the database: its log lines and names, with the countdown it ran."""
+        source = ctf["replay"][len(RECORDED):]
+        if not ctfdb.get_ctf(source):
+            self.hub.set_status("error", f"There is no recorded CTF called {source}")
+            return
+        self.hub.add_names(ctfdb.load_names(source), save=False)
+        countdown, minutes = ctf["countdown"], ctf["minutes"]
+        if not countdown:
+            countdown, minutes = recorded_countdown(source, minutes)
+        self.replayer = Replay(self.hub, ctfdb.load_log(source), f"the recording of {source}", ctf["speed"],
+                               countdown, minutes)
         threading.Thread(target=self.replayer.run, daemon=True).start()
 
     def apply(self, ctf):
@@ -590,6 +606,68 @@ class Manager:
                 print(f"[ctfs] {e}", flush=True)
 
 
+RECORDED = "ctf:"
+# Settings a replay of a recorded run takes from it, so it looks the way the event did.
+REPLAY_SETTINGS = ("ctf-display", "ctf-aliases", "ctf-people", "ctf-include-staff", "ctf-partner", "ctf-partner-tile")
+_run_cache = {}
+
+
+def recorded_countdown(slug, minutes):
+    """When a recorded run's countdown started, from the timer its dashboard saved, if it was started."""
+    timer = ctfdb.get_settings(slug).get("ctf-timer") or {}
+    if not timer.get("endsAt") or not timer.get("duration"):
+        return None, minutes
+    start = datetime.fromtimestamp((timer["endsAt"] - timer["duration"]) / 1000, timezone.utc)
+    return start.strftime("%Y-%m-%dT%H:%M:%SZ"), timer["duration"] / 60000
+
+
+def recorded_runs():
+    """Every run recorded in the database, newest first, with enough to tell them apart."""
+    ctfs = {c["slug"]: c for c in ctfdb.list_ctfs()}
+    runs = []
+    for slug, log in ctfdb.log_summary().items():
+        c = ctfs.get(slug)
+        if not c:
+            continue
+        key = (log["lines"], log["last"], json.dumps(c["profile"]), bool(ctfdb.get_settings(slug).get("ctf-include-staff")))
+        if _run_cache.get(slug, (None,))[0] != key:
+            settings = ctfdb.get_settings(slug)
+            aliases = settings.get("ctf-aliases") or {}
+            names = {pid: {**n, **({"alias": aliases[pid]} if pid in aliases else {})} for pid, n in ctfdb.load_names(slug).items()}
+            report = ctf_report.analyse(ctfdb.load_log(slug), names, game=c["profile"],
+                                        include_staff=bool(settings.get("ctf-include-staff")))
+            _run_cache[slug] = (key, {"players": len(report["players"]), "flags": sum(p["flags"] for p in report["players"])})
+        first, last = (datetime.fromisoformat(log[k].replace("Z", "+00:00")) for k in ("first", "last"))
+        replay = replay_slug(slug)
+        runs.append({"slug": slug, "title": c["title"], "subtitle": c["subtitle"], "game": games.preset_of(c["game"]) or "custom",
+                     "mode": c["mode"], "streaming": c["streaming"] and c["mode"] == "live",
+                     "first": log["first"], "last": log["last"], "minutes": round((last - first).total_seconds() / 60),
+                     "lines": log["lines"], **_run_cache[slug][1], "replay": replay, "replay_exists": replay in ctfs})
+    return sorted(runs, key=lambda r: r["first"], reverse=True)
+
+
+def replay_slug(slug):
+    return ctfdb.slugify(f"{slug[:55]}-replay")
+
+
+def start_run_replay(slug):
+    """Make (or refresh) a replay CTF of a recorded run. The run itself is left alone, whatever it is doing."""
+    source = ctfdb.get_ctf(slug)
+    if not source:
+        raise ValueError(f"No CTF called {slug}")
+    if not ctfdb.log_summary().get(slug):
+        raise ValueError(f"Nothing has been recorded for {slug} yet")
+    target = replay_slug(slug)
+    config = {k: source[k] for k in ("title", "subtitle", "event", "game", "pot", "cards")}
+    config.update(mode="replay", replay=RECORDED + slug, speed=20, countdown="", minutes=source["minutes"])
+    ctf = ctfdb.update_ctf(target, config) if ctfdb.get_ctf(target) else ctfdb.create_ctf(target, config)
+    settings = ctfdb.get_settings(slug)
+    for key in {*REPLAY_SETTINGS, *(k for k in settings if k.startswith("ctf-link-"))}:
+        ctfdb.set_setting(target, key, settings.get(key))
+    ctfdb.copy_purchases(slug, target)
+    return ctf
+
+
 def export(hub, body):
     """Build the run report from everything streamed so far, plus the names and renames the page knows."""
     names = {}
@@ -710,6 +788,8 @@ def make_handler(manager):
                 return self.redirect(f"/c/{current}/" + (f"?{query}" if query else ""))
             if path == "/api/ctfs":
                 return self.json_reply(ctfdb.list_ctfs())
+            if path == "/api/runs":
+                return self.json_reply(recorded_runs())
             if slug and rest is None:
                 return self.redirect(f"/c/{slug}/" + (f"?{query}" if query else ""))
             if slug and rest in ("/", "/index.html"):
@@ -734,6 +814,14 @@ def make_handler(manager):
                     cfg = body.get("config") or {}
                     ctf = ctfdb.create_ctf(body.get("slug") or cfg.get("title") or "ctf", cfg)
                     manager.reconcile()
+                    return self.json_reply(ctf)
+                m = re.fullmatch(r"/api/runs/([a-z0-9-]+)/replay", path)
+                if m:
+                    ctf = start_run_replay(m.group(1))
+                    manager.reconcile()
+                    ev = manager.get(ctf["slug"])
+                    if ev and ev.replayer:
+                        ev.replayer.command("restart")
                     return self.json_reply(ctf)
                 ev = manager.get(slug) if slug else None
                 if not ev:
