@@ -125,10 +125,17 @@ def tier_for_remaining(remaining, cfg):
     return "bronze"
 
 
-def summarize(rows, cfg):
+def earning(cfg):
+    return cfg.get("flag_value", 0) > 0
+
+
+def summarize(rows, cfg, flags=0):
+    """What is left: the start, plus what flags paid in (earn and spend only), less what was bought, never below 0."""
     rows = [r for r in rows if r.get("enabled", True)]
     spent_total = sum(r["cost"] for r in rows)
-    pot_remaining = cfg["start"] - spent_total
+    base = cfg["earn_start"] if earning(cfg) else cfg["start"]
+    earned = flags * cfg.get("flag_value", 0)
+    pot_remaining = max(0, base + earned - spent_total)
     cards_by_team = defaultdict(list)
     for row in rows:
         cards_by_team[row["team"]].append(row["card"])
@@ -140,12 +147,16 @@ def summarize(rows, cfg):
         "tier": tier_for_remaining(pot_remaining, cfg),
         "thresholds": {"gold": cfg["gold"], "silver": cfg["silver"]},
         "pot_start": cfg["start"],
+        "flag_value": cfg.get("flag_value", 0),
+        "earn_start": cfg.get("earn_start", 0),
+        "earned": earned,
     }
 
 
-def build_state(slug, cfg=None):
+def build_state(slug, cfg=None, flags=0):
+    """The pot from purchases. The board adds what flags paid in itself, from the captures it has parsed."""
     rows = ctfdb.list_purchases(slug)
-    state = summarize(rows, cfg or pot_config(slug))
+    state = summarize(rows, cfg or pot_config(slug), flags)
     state["purchases"] = rows
     return state
 
@@ -253,11 +264,29 @@ def undo_last(slug):
     print(f"Removed last purchase: {removed['team']} {removed['kind']} {deck.label(removed['card'], cards_of(slug))} ({removed['cost']})")
 
 
+def flags_captured(slug):
+    """Flags captured by the players on the board, read from the CTF's recorded log."""
+    ctf = ctfdb.get_ctf(slug)
+    entries = ctfdb.load_log(slug)
+    if not entries:
+        return 0
+    settings = ctfdb.get_settings(slug)
+    names = {pid: {**n, **({"alias": settings["ctf-aliases"][pid]} if pid in (settings.get("ctf-aliases") or {}) else {})}
+             for pid, n in ctfdb.load_names(slug).items()}
+    report = ctf_report.analyse(entries, names, game=ctf["profile"], include_staff=bool(settings.get("ctf-include-staff")))
+    return sum(p["flags"] for p in report["players"])
+
+
 def status(slug):
     cfg = pot_config(slug)
-    state = build_state(slug, cfg)
+    flags = flags_captured(slug) if earning(cfg) else 0
+    state = build_state(slug, cfg, flags)
     print(f"CTF:            {slug}")
-    print(f"Pot start:      {state['pot_start']}")
+    if earning(cfg):
+        print(f"Pot start:      {cfg['earn_start']} (earn and spend)")
+        print(f"Earned:         {state['earned']} ({flags} flags x {cfg['flag_value']})")
+    else:
+        print(f"Pot start:      {state['pot_start']}")
     print(f"Spent total:    {state['spent_total']}")
     print(f"Pot remaining:  {state['pot_remaining']} ({state['tier']})")
     print(f"Thresholds:     gold>={cfg['gold']}, silver>={cfg['silver']}, bronze<{cfg['silver']}")

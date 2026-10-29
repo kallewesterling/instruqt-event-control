@@ -11,6 +11,7 @@
     python3 ctf.py cards riptide-demo --from ../riptide/hints   # the deck's card names
     python3 ctf.py cards riptide-demo            # show its cards
     python3 ctf.py set demo-nov pot.start=8000 pot.gold=5600 pot.silver=3200
+    python3 ctf.py set demo-nov pot.flag_value=150 pot.earn_start=5000   # earn and spend; pot.flag_value=0 for spend only
     python3 ctf.py set demo-nov streaming=no      # stop recording this one
     python3 ctf.py use demo-nov                   # what / and pot.py open by default
     python3 ctf.py dump demo-nov runs/demo-nov  # log.txt, names.json and purchases.csv, replayable later
@@ -59,7 +60,9 @@ def describe(c):
         where = f"live {', '.join(ctfdb.tracks(c))} since {c['since']}" + ("" if c["streaming"] else " (not streaming)")
     else:
         where = f"replay of {c['replay']}"
-    pot = f"pot {c['pot']['start']} (gold {c['pot']['gold']}, silver {c['pot']['silver']})" if c["pot"]["enabled"] else "no pot"
+    p = c["pot"]
+    start = f"{p['earn_start']} + {p['flag_value']} a flag" if p["flag_value"] else p["start"]
+    pot = f"pot {start} (gold {p['gold']}, silver {p['silver']})" if p["enabled"] else "no pot"
     game = games.preset_of(c["game"]) or "its own game"
     return f"{c['slug']:<20} {c['title']} · {game} · {where} · {pot}" + (f" [{', '.join(flags)}]" if flags else "")
 
@@ -99,10 +102,12 @@ def main():
     add.add_argument("--pot-start", type=int)
     add.add_argument("--gold", type=int, help="gold while at least this much is left")
     add.add_argument("--silver", type=int, help="silver while at least this much is left")
+    add.add_argument("--flag-value", type=int, help="earn and spend: what each captured flag pays into the pot (default 0, spend only)")
+    add.add_argument("--earn-start", type=int, help="earn and spend: what the pot starts at")
     add.add_argument("--purchases", metavar="CSV", help="purchases to start with (for a replay, the ones made on the day)")
     add.add_argument("--cards", metavar="PATH", help="the deck's card names: the workshop's hints folder")
 
-    st = sub.add_parser("set", help="change settings: key=value, with game, track, pot.start, pot.gold, pot.silver, pot.enabled")
+    st = sub.add_parser("set", help="change settings: key=value, with game, track, pot.start, pot.gold, pot.silver, pot.flag_value, pot.earn_start, pot.enabled")
     st.add_argument("slug")
     st.add_argument("pairs", nargs="+", metavar="key=value")
 
@@ -147,7 +152,8 @@ def main():
             if args.invite:
                 cfg["invites"] = args.invite
             cfg["pot"] = {k: v for k, v in {"enabled": not args.no_pot, "start": args.pot_start, "gold": args.gold,
-                                             "silver": args.silver}.items() if v is not None}
+                                             "silver": args.silver, "flag_value": args.flag_value,
+                                             "earn_start": args.earn_start}.items() if v is not None}
             c = ctfdb.create_ctf(args.slug, cfg)
             if args.purchases:
                 print(f"Imported {ctfdb.import_purchases(c['slug'], args.purchases)} purchases")

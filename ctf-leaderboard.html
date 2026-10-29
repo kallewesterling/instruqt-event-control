@@ -960,6 +960,8 @@
       <label>Start <input name="potStart" type="number" min="0" step="1"></label>
       <label>Gold from <input name="potGold" type="number" min="0" step="1"></label>
       <label>Silver from <input name="potSilver" type="number" min="0" step="1"></label>
+      <label title="Earn and spend: what each flag captured pays into the pot. 0 keeps the pot spend-only">Each flag adds <input name="potFlagValue" type="number" min="0" step="1"></label>
+      <label title="Earn and spend: what the pot starts at when flags pay in">Start when flags pay in <input name="potEarnStart" type="number" min="0" step="1"></label>
       <label title="What the board shows next to each card code. Empty means the standard codes, unnamed. ctf.py cards --from reads them from the workshop's hints folder">Cards, one per line: code and name
         <textarea name="cards" rows="5" placeholder="A9 The quiet one"></textarea></label>
     </fieldset>
@@ -1318,19 +1320,24 @@
     if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 150);
   }
 
-  // In a replay the pot stands where it did at the replay's clock, so it drains along with the log.
+  // In a replay the pot stands where it did at the replay's clock, so it moves along with the log.
   // Timestamps in purchases.csv are local time, which is how Date.parse reads them without an offset.
+  // With a flag payment (earn and spend), it starts lower and every flag captured on the board pays into it.
+  let potFlags = []; // when each flag on the board was captured, set by render()
   function potAtNow() {
-    if (!replay) return { ...potState, active: (potState.purchases || []).filter(p => p.enabled) };
-    const now = clockNow();
-    const active = (potState.purchases || []).filter(p => p.enabled && Date.parse(p.timestamp) <= now);
+    const now = replay ? clockNow() : Infinity;
+    const active = (potState.purchases || []).filter(p => p.enabled && (!replay || Date.parse(p.timestamp) <= now));
     const spent = active.reduce((n, p) => n + p.cost, 0);
-    const remaining = (Number(potState.pot_start) || 10000) - spent;
+    const flagValue = Number(potState.flag_value) || 0;
+    const base = flagValue > 0 ? Number(potState.earn_start) || 0 : Number(potState.pot_start) || 10000;
+    const flags = flagValue > 0 ? potFlags.length : 0;
+    const remaining = Math.max(0, base + flags * flagValue - spent);
     const { gold = 7000, silver = 4000 } = potState.thresholds || {};
     const cards = {};
     for (const p of active) (cards[p.team] ||= []).push(p.card);
     return {
       ...potState, spent_total: spent, pot_remaining: remaining, cards_by_team: cards, active, shown: active.length,
+      earning: flagValue > 0, flag_value: flagValue, base, flags, earned: flags * flagValue,
       tier: remaining >= gold ? 'gold' : remaining >= silver ? 'silver' : 'bronze'
     };
   }
@@ -1386,15 +1393,18 @@
     }
     const s = potAtNow();
     $('potBuy').disabled = $('potUndo').disabled = !!replay;
-    const start = Math.max(1, Number(s.pot_start) || 10000);
     const remaining = Number(s.pot_remaining) || 0;
     const spent = Number(s.spent_total) || 0;
     const thresholds = s.thresholds || {};
     const gold = Number(thresholds.gold) || 7000;
     const silver = Number(thresholds.silver) || 4000;
+    // The bar is as tall as the spend-only start, and grows if flags take the pot past it.
+    const start = Math.max(1, Number(s.pot_start) || 10000, remaining);
     const ratio = Math.max(0, Math.min(1, remaining / start));
-    $('potRemaining').innerHTML = `${fmtNum(remaining)}<small>remaining</small>`;
-    $('potMeta').textContent = `Spent: ${fmtNum(spent)} · Start: ${fmtNum(start)}`;
+    $('potRemaining').innerHTML = `${fmtNum(remaining)}<small>${s.earning ? 'in the pot' : 'remaining'}</small>`;
+    $('potMeta').textContent = s.earning
+      ? `Flags: +${fmtNum(s.earned)} · Spent: ${fmtNum(spent)} · Start: ${fmtNum(s.base)}`
+      : `Spent: ${fmtNum(spent)} · Start: ${fmtNum(start)}`;
     $('potFill').style.height = `${Math.round(ratio * 100)}%`;
 
     const markTop = v => `${100 - Math.max(0, Math.min(100, (v / start) * 100))}%`;
@@ -1409,14 +1419,22 @@
     tierEl.className = `pot-tier ${tier}`;
     $('pot').dataset.tier = tier;
     const label = tier.charAt(0).toUpperCase() + tier.slice(1);
-    tierEl.textContent = document.body.classList.contains('ended') ? `Final result: ${label}` : nextDrop === null
-      ? `Tier: ${tier} · lowest tier`
+    // A pot that earns can climb back, so below gold it says how far the next tier up is.
+    const nextUp = tier === 'bronze' ? ['silver', silver] : tier === 'silver' ? ['gold', gold] : null;
+    tierEl.textContent = document.body.classList.contains('ended') ? `Final result: ${label}`
+      : s.earning && nextUp ? `Tier: ${tier} · ${fmtNum(nextUp[1] - remaining)} to ${nextUp[0]}`
+      : nextDrop === null ? `Tier: ${tier} · lowest tier`
       : `Tier: ${tier} · ${fmtNum(Math.max(0, remaining - nextDrop))} from next drop`;
     if (view === 'dashboard') {
-      const bought = (s.active || []).slice().sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-      let left = start;
-      kpi('kpiPot', fmtNum(remaining), `${label} · ${fmtNum(spent)} spent of ${fmtNum(start)}`,
-        [start, ...bought.map(p => (left -= p.cost))]);
+      const steps = [
+        ...(s.active || []).map(p => [Date.parse(p.timestamp), -p.cost]),
+        ...(s.earning ? potFlags.map(t => [t, s.flag_value]) : [])
+      ].sort((a, b) => a[0] - b[0]);
+      let level = s.base;
+      kpi('kpiPot', fmtNum(remaining), s.earning
+        ? `${label} · +${fmtNum(s.earned)} from ${s.flags} flag${s.flags === 1 ? '' : 's'} · ${fmtNum(spent)} spent`
+        : `${label} · ${fmtNum(spent)} spent of ${fmtNum(start)}`,
+        [s.base, ...steps.map(([, d]) => Math.max(0, (level += d)))]);
       $('kpiPot').dataset.tier = tier;
     }
 
@@ -1514,6 +1532,8 @@
 
   function render() {
     const { list, captures } = build();
+    const onBoard = new Set(list.filter(p => !p.hidden).map(p => p.id));
+    potFlags = captures.filter(c => !c.bonus && onBoard.has(c.id)).map(c => c.t);
     renderPot();
     $('potWarn').textContent = potUnmatched.length
       ? `Not counted in the ranking: ${potUnmatched.join(', ')} matches more than one player. Rename one of them on the board.`
@@ -2614,7 +2634,9 @@
     $('ctfStream').title = cfg.streaming ? 'Stop streaming the track logs into this CTF' : 'Stream the track logs into this CTF and record them';
     $('ctfInfo').textContent = (isLive
       ? `Live · ${cfg.track} · from ${fmtSince(cfg.since)}${cfg.streaming ? '' : ' · not recording'}`
-      : `Replay · ${cfg.replay}`) + (cfg.pot?.enabled ? ` · pot ${fmtNum(cfg.pot.start)}` : ' · no pot');
+      : `Replay · ${cfg.replay}`) + (!cfg.pot?.enabled ? ' · no pot' : cfg.pot.flag_value
+        ? ` · pot ${fmtNum(cfg.pot.earn_start)} + ${fmtNum(cfg.pot.flag_value)} a flag`
+        : ` · pot ${fmtNum(cfg.pot.start)}`);
   }
   function fillCtfs(list) {
     if (!BOOT) return;
@@ -2669,6 +2691,8 @@
     F.potStart.value = c.pot?.start ?? '';
     F.potGold.value = c.pot?.gold ?? '';
     F.potSilver.value = c.pot?.silver ?? '';
+    F.potFlagValue.value = c.pot?.flag_value ?? 0;
+    F.potEarnStart.value = c.pot?.earn_start ?? '';
     F.cards.value = Object.entries(c.cards || {}).map(([code, name]) => `${code} ${name}`.trim()).join('\n');
     F.teamLabel.value = String(displayConfig.teamLabel || '').split('\n').join(' | ');
     F.team.value = (displayConfig.team || []).map(m => [m.name, m.role || '', m.image || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
@@ -2687,7 +2711,8 @@
       game: F.game.value === 'custom' ? undefined : F.game.value,
       streaming: F.streaming.checked, replay: F.replay.value.trim(), speed: num(F.speed) ?? 0,
       countdown: F.countdown.value.trim(), minutes: num(F.minutes) ?? 60,
-      pot: { enabled: F.potEnabled.checked, start: num(F.potStart), gold: num(F.potGold), silver: num(F.potSilver) },
+      pot: { enabled: F.potEnabled.checked, start: num(F.potStart), gold: num(F.potGold), silver: num(F.potSilver),
+        flag_value: num(F.potFlagValue) ?? 0, earn_start: num(F.potEarnStart) },
       cards: F.cards.value
     };
     const display = {
