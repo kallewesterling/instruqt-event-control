@@ -44,6 +44,8 @@ ROOT = Path(__file__).resolve().parent
 PAGE = ROOT / "ctf-leaderboard.html"
 LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+(\S+)\s+([A-Z]+):\s?(.*)$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+# What the Instruqt CLI says when its login has expired or was never made.
+AUTH = re.compile(r"refresh your token|log ?in again|not logged in|unauthori[sz]ed|auth login", re.I)
 CHILDREN = []
 # Changing any of these means a different stream or replay, so the CTF's pages start over.
 RESTART_KEYS = ("mode", "track", "since", "replay", "speed", "countdown", "minutes", "game")
@@ -61,6 +63,7 @@ class Hub:
             for e in ctfdb.load_log(self.slug):
                 self._keep(e)
         self.status = {"state": "connecting", "message": "Starting"}
+        self.auth = {}
         self.names = ctfdb.load_names(self.slug)
         self.settings = ctfdb.get_settings(self.slug)
         self.clock = None
@@ -104,6 +107,22 @@ class Hub:
             self.status = {"state": state, "message": message}
             self._broadcast("status", self.status)
         self.log(f"[{state}] {message}")
+
+    def set_auth(self, source, problem):
+        """Remember (or, with no problem, forget) that the Instruqt login failed for a stream or a names lookup."""
+        with self.lock:
+            if self.auth.get(source) == problem or (problem is None and source not in self.auth):
+                return
+            if problem is None:
+                del self.auth[source]
+            else:
+                self.auth[source] = problem
+            self._broadcast("auth", self.auth_state())
+        if problem:
+            self.log(f"[auth] Instruqt login problem ({source}). Run `instruqt auth login`.")
+
+    def auth_state(self):
+        return {"problems": sorted(set(self.auth.values()))}
 
     def add_names(self, names, save=True):
         with self.lock:
@@ -181,7 +200,7 @@ class Hub:
             return q, {
                 "backlog": list(self.entries), "status": dict(self.status), "names": dict(self.names),
                 "clock": self.clock, "pot": dict(self.pot), "config": self.cfg, "settings": dict(self.settings),
-                "ctfs": list(self.ctfs),
+                "ctfs": list(self.ctfs), "auth": self.auth_state(),
             }
 
     def unsubscribe(self, q):
@@ -477,6 +496,7 @@ class Event:
         while not self.stopped.is_set():
             cfg = hub.cfg
             if not cfg["streaming"]:
+                hub.set_auth(track, None)
                 hub.set_status("idle", "Not streaming. Switch streaming on in the CTF's settings to record it.")
                 self.stopped.wait(2)
                 continue
@@ -501,9 +521,12 @@ class Event:
                 m = LINE.match(line)
                 if not m:
                     if line.startswith("==> Tailing"):
+                        hub.set_auth(track, None)
                         hub.set_status("live", f"Live: streaming logs for {streaming}")
                     elif line and not line.startswith("==>"):
                         problem = line if len(self.tracks) == 1 else f"{track}: {line}"
+                        if AUTH.search(line):
+                            hub.set_auth(track, line)
                         hub.set_status("error", problem)
                     continue
                 ts, pid, severity, message = m.groups()
@@ -518,6 +541,7 @@ class Event:
                 seen.add(key)
                 e = entry(ts, pid, severity, message)
                 hub.add(e)
+                hub.set_auth(track, None)
                 own_last = e["t"]
                 hub.set_status("live", f"Live: streaming logs for {streaming}")
 
@@ -540,6 +564,7 @@ class Event:
                     out, problem = None, str(e)
                 else:
                     problem = "" if "Active users for invite" in out.stdout else (out.stdout + out.stderr).strip()
+                self.hub.set_auth(f"names:{invite}", ANSI.sub("", problem) if problem and AUTH.search(problem) else None)
                 if problem:
                     if invite not in warned:
                         self.hub.log(f"[names] Couldn't list active users for invite {invite}: {ANSI.sub('', problem)}")
@@ -867,7 +892,7 @@ def make_handler(manager):
             self.end_headers()
             q, snap = ev.hub.subscribe()
             try:
-                for kind in ("status", "config", "ctfs", "settings", "names", "pot"):
+                for kind in ("status", "auth", "config", "ctfs", "settings", "names", "pot"):
                     self.send_event(kind, snap[kind])
                 if snap["clock"]:
                     self.send_event("clock", snap["clock"])

@@ -587,6 +587,17 @@
     color: #ffc2b4; background: rgb(254 91 60 / .18); border: 1px solid var(--orange); border-radius: 999px; padding: 7px 14px;
   }
   .rec-badge[hidden] { display: none; }
+  .auth-alert {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center;
+    margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--red); border-radius: 12px; background: rgb(255 59 92 / .12);
+  }
+  .auth-alert[hidden] { display: none; }
+  .auth-alert .auth-icon { grid-row: span 2; font-size: 22px; color: var(--red); }
+  .auth-alert strong { font-size: 15px; }
+  .auth-alert p { margin: 0; grid-column: 2; font-size: 13px; color: rgb(241 236 254 / .8); }
+  .auth-alert code { font: 600 13px var(--mono); color: #fff; background: rgb(0 0 0 / .3); padding: 2px 6px; border-radius: 6px; }
+  .auth-alert .auth-said { grid-column: 2; font: 12px var(--mono); color: rgb(241 236 254 / .55); overflow-wrap: anywhere; }
+  .auth-alert button { grid-row: 1 / span 2; grid-column: 3; }
   .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
   .runs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
     padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgb(255 255 255 / .03); }
@@ -902,6 +913,13 @@
         <p id="dashSub"></p>
       </div>
       <div class="dash-head-actions" id="dashActions"></div>
+    </div>
+    <div class="auth-alert" id="authAlert" role="alert" hidden>
+      <span class="auth-icon">⚠</span>
+      <strong>Instruqt has logged you out, so the board isn't getting new progress</strong>
+      <p>Run <code>instruqt auth login</code> in a terminal on this computer. The board reconnects on its own within about 15 seconds, and nothing that was already recorded is lost.</p>
+      <div class="auth-said" id="authSaid"></div>
+      <button type="button" id="authCopy">Copy command</button>
     </div>
     <div class="dash-kpis">
       <div class="kpi" id="kpiPot"><div class="kpi-top"><span class="kpi-icon">◆</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
@@ -1869,6 +1887,16 @@
     $('pillText').textContent = state === 'live' ? (replay ? 'Replay' : 'Live') : state === 'connecting' ? 'Connecting' : state === 'error' ? 'Problem' : 'Offline';
   }
 
+  function showAuth(problems) {
+    $('authAlert').hidden = !problems.length;
+    $('authSaid').textContent = problems.length ? `Instruqt said: ${problems.join(' · ')}` : '';
+  }
+  $('authCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText('instruqt auth login'); $('authCopy').textContent = 'Copied'; }
+    catch { $('authCopy').textContent = 'Copy failed'; }
+    setTimeout(() => { $('authCopy').textContent = 'Copy command'; }, 1500);
+  });
+
   // ---------- live stream from serve.py ----------
   function connect() {
     live = true;
@@ -1878,6 +1906,7 @@
     $('emptyBody').innerHTML = 'Progress appears here as soon as someone starts the track.';
     const es = new EventSource('events');
     es.addEventListener('status', ev => { const s = JSON.parse(ev.data); setStatus(s.state, s.message); });
+    es.addEventListener('auth', ev => showAuth(JSON.parse(ev.data).problems || []));
     es.addEventListener('names', ev => {
       const names = JSON.parse(ev.data);
       if (!Object.keys(names).length) return;
