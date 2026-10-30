@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -77,15 +78,25 @@ def default_config():
 _ready = set()
 
 
+@contextmanager
 def connect(path=None):
+    """A connection for one `with` block: committed (or rolled back) and closed when it ends.
+
+    sqlite3's own `with conn` only commits, so a long-running server would otherwise keep a file handle
+    per call until it runs out of them.
+    """
     path = Path(path or DB_PATH)
     conn = sqlite3.connect(path, timeout=15)
-    conn.row_factory = sqlite3.Row
-    if path not in _ready:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript(SCHEMA)
-        _ready.add(path)
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        if path not in _ready:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.executescript(SCHEMA)
+            _ready.add(path)
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def slugify(text):
