@@ -156,20 +156,20 @@
     height: 240px; border: 1px solid var(--line); border-radius: 12px; position: relative; overflow: hidden;
     background: linear-gradient(180deg, rgb(255 255 255 / .05), rgb(255 255 255 / .02));
   }
-  .pot-fill {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-    background: linear-gradient(180deg, #f2c94c 0%, #b9c1cf 58%, #b8703c 100%);
-    box-shadow: 0 0 20px rgb(242 201 76 / .3);
-    transition: height .35s ease;
+  .pot-coins { position: absolute; inset: 6px 4px 4px; width: calc(100% - 8px); height: calc(100% - 10px); overflow: visible; }
+  .pot-coins .coin-label { font: 600 9.5px var(--mono); letter-spacing: .06em; }
+  .pot-coins .coin-in { animation: coin-drop .7s cubic-bezier(.3, 0, .4, 1.4) both; }
+  .pot-coins .coin-out { animation: coin-off .75s ease-in both; }
+  @keyframes coin-drop { from { transform: translateY(-260px); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+  @keyframes coin-off { to { transform: translate(var(--dx, 0px), -90px) rotate(var(--rot, 30deg)); opacity: 0; } }
+  .pot-flash {
+    position: absolute; left: 50%; top: 30%; transform: translateX(-50%); pointer-events: none;
+    font: 700 18px var(--mono); text-shadow: 0 2px 8px rgb(0 0 0 / .6); animation: pot-float 1.4s ease-out forwards;
   }
-  .pot-mark {
-    position: absolute; left: 0; right: 0; border-top: 1px dashed rgb(255 255 255 / .35);
-    font: 11px var(--mono); color: var(--muted);
-  }
-  .pot-mark span {
-    position: absolute; right: 6px; top: -10px; padding: 0 4px;
-    background: rgb(20 0 61 / .85);
-  }
+  .pot-flash.earn { color: var(--lime); }
+  .pot-flash.spend { color: #ff8a73; }
+  @keyframes pot-float { from { opacity: 0; transform: translate(-50%, 10px); } 15% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -40px); } }
+  @media (prefers-reduced-motion: reduce) { .pot-coins .coin-in, .pot-coins .coin-out, .pot-flash { animation-duration: .01s; } }
   .pot-tier { margin-top: 8px; font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
   .pot-tier.gold { color: var(--yellow); }
   .pot-tier.silver { color: #d3dbeb; }
@@ -231,13 +231,13 @@
   .pot[data-tier=gold] { --tier: #f2c94c; --tier-deep: #a8781a; }
   .pot[data-tier=silver] { --tier: #d3dbeb; --tier-deep: #7d8799; }
   .pot[data-tier=bronze] { --tier: #e0955a; --tier-deep: #8a4a22; }
-  .pot-box, .pot-fill, .pot-amount, .pot-title { transition: background .8s, border-color .8s, box-shadow .8s, color .8s, height .35s ease; }
+  .pot-box, .pot-bar, .pot-amount, .pot-title { transition: background .8s, border-color .8s, box-shadow .8s, color .8s; }
   body.ended .pot-box {
     border-color: var(--tier);
     background: linear-gradient(180deg, color-mix(in srgb, var(--tier) 30%, transparent), color-mix(in srgb, var(--tier-deep) 22%, rgb(20 0 61 / .7)));
     box-shadow: 0 0 36px color-mix(in srgb, var(--tier) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--tier) 35%, transparent);
   }
-  body.ended .pot-fill { background: linear-gradient(180deg, var(--tier), var(--tier-deep)); box-shadow: 0 0 24px var(--tier); }
+  body.ended .pot-bar { border-color: var(--tier); box-shadow: 0 0 24px color-mix(in srgb, var(--tier) 55%, transparent); }
   body.ended .pot-amount, body.ended .pot-title, body.ended .pot-tier { color: var(--tier); }
   body.ended .pot-tier { font-size: 15px; }
   body.public-view .pot-lines, body.public-view .pot-actions, body.public-view .pot-feedback { display: none; }
@@ -759,9 +759,7 @@
     <div class="pot-grid">
       <div class="pot-gauge">
         <div class="pot-bar">
-          <div class="pot-fill" id="potFill"></div>
-          <div class="pot-mark" id="potGoldMark"><span>Gold</span></div>
-          <div class="pot-mark" id="potSilverMark"><span>Silver</span></div>
+          <svg class="pot-coins" id="potCoins" viewBox="0 0 232 250" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
         </div>
         <div class="pot-tier" id="potTier">Tier: gold</div>
         <div class="pot-teams">
@@ -1412,6 +1410,78 @@
       return ts.filter(t => t <= at).length;
     });
   }
+  // The pot is seven stacks of coins that grow and shrink together, so their height is the level.
+  // A coin is 100 (more in a pot far bigger than 10,000). The panel fits the start with a little headroom
+  // and zooms out as flags take the pot past it; past the tallest panel the coins pack tighter instead,
+  // and the gold and silver lines move down with them.
+  const COINS = { n: 7, w: 22, gap: 2, left: 8, h: 9, tallest: 250, order: [3, 1, 5, 0, 6, 2, 4], animate: 40 };
+  const jitter = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+  let coinsDrawn = null, coinsTimer = 0;
+  function coinStacks(count, coinValue, gold, silver, scale) {
+    const { n, w, gap, left } = COINS;
+    const height = Math.min(COINS.tallest, Math.ceil(scale / coinValue / n * 1.08) * COINS.h + 36);
+    const bottom = height - 14;
+    const h = Math.min(COINS.h, (bottom - 20) / Math.max(1, Math.ceil(count / n)));
+    $('potCoins').setAttribute('viewBox', `0 0 232 ${height}`);
+    const coins = [];
+    for (let i = 0; i < count; i++) {
+      const x = left + COINS.order[i % n] * (w + gap) + w / 2 + (jitter(i) - .5) * 2.4;
+      const y = bottom - Math.floor(i / n) * h;
+      coins.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g data-i="${i}">
+        <rect x="-12" y="-8" width="24" height="8" rx="2.5" fill="url(#potCoinEdge)" stroke="#6b4700" stroke-width=".6"/>
+        <line x1="-10" y1="-4" x2="10" y2="-4" stroke="#fff3b0" stroke-width=".5" opacity=".6"/></g></g>`);
+    }
+    const right = left + n * (w + gap);
+    const mark = (v, name, color) => {
+      const y = bottom - 8 - (v / coinValue / n) * h;
+      return `<line x1="${left - 4}" y1="${y}" x2="${right}" y2="${y}" stroke="${color}" stroke-dasharray="4 3" opacity=".9"/>
+        <text class="coin-label" x="${right + 3}" y="${y + 3}" fill="${color}">${name}</text>
+        <text class="coin-label" x="${right + 3}" y="${y + 14}" fill="rgb(241 236 254 / .6)">${fmtNum(v)}</text>`;
+    };
+    return `<defs><linearGradient id="potCoinEdge" x1="0" x2="1"><stop offset="0" stop-color="#7a5200"/>
+        <stop offset=".35" stop-color="#c8901a"/><stop offset=".6" stop-color="#e3b23c"/><stop offset="1" stop-color="#7a5200"/></linearGradient></defs>
+      <rect x="2" y="${bottom + 2}" width="${right + 2}" height="6" rx="3" fill="#3a2b66"/>
+      ${coins.join('')}${mark(silver, 'SILVER', '#d3dbeb')}${mark(gold, 'GOLD', 'var(--yellow)')}`;
+  }
+  // Redrawn only when the coins change. A flag drops coins in and a purchase sends them flying off the top;
+  // a big jump (the first draw, or seeking through a replay) just redraws.
+  function renderCoins(remaining, potStart, gold, silver) {
+    const coinValue = 100 * Math.max(1, Math.ceil(potStart / 14000));
+    const count = Math.round(remaining / coinValue);
+    const key = `${coinValue}|${gold}|${silver}`;
+    const prev = coinsDrawn;
+    if (prev && prev.key === key && prev.count === count && prev.remaining === remaining) return;
+    coinsDrawn = { key, count, remaining };
+    const svg = $('potCoins');
+    const small = prev && prev.key === key && Math.abs(count - prev.count) <= COINS.animate;
+    const draw = () => { clearTimeout(coinsTimer); svg.innerHTML = coinStacks(count, coinValue, gold, silver, Math.max(potStart, remaining)); };
+    if (small && prev.remaining !== remaining) flashPot(remaining - prev.remaining);
+    if (prev && prev.key === key && prev.count === count) return;
+    if (small && count < prev.count) {
+      const leaving = [...svg.querySelectorAll('[data-i]')].filter(c => +c.dataset.i >= count);
+      leaving.forEach((c, k) => {
+        c.style.setProperty('--dx', `${(jitter(k + 9) - .5) * 120}px`);
+        c.style.setProperty('--rot', `${(jitter(k) - .5) * 120}deg`);
+        c.style.animationDelay = `${k * 18}ms`;
+        c.classList.add('coin-out');
+      });
+      clearTimeout(coinsTimer);
+      coinsTimer = setTimeout(draw, 700 + leaving.length * 18);
+      return;
+    }
+    draw();
+    if (small) svg.querySelectorAll('[data-i]').forEach(c => {
+      const i = +c.dataset.i;
+      if (i >= prev.count) { c.classList.add('coin-in'); c.style.animationDelay = `${(i - prev.count) * 45}ms`; }
+    });
+  }
+  function flashPot(delta) {
+    const f = document.createElement('div');
+    f.className = `pot-flash ${delta > 0 ? 'earn' : 'spend'}`;
+    f.textContent = `${delta > 0 ? '+' : '−'}${fmtNum(Math.abs(delta))}`;
+    $('potCoins').parentElement.appendChild(f);
+    setTimeout(() => f.remove(), 1500);
+  }
   function renderPot() {
     $('pot').hidden = potState.enabled === false && view !== 'dashboard';
     document.body.classList.toggle('has-pot', !$('pot').hidden);
@@ -1436,20 +1506,12 @@
     const thresholds = s.thresholds || {};
     const gold = Number(thresholds.gold) || 7000;
     const silver = Number(thresholds.silver) || 4000;
-    // The bar is as tall as the spend-only start, and grows if flags take the pot past it.
     const start = Math.max(1, Number(s.pot_start) || 10000, remaining);
-    const ratio = Math.max(0, Math.min(1, remaining / start));
     $('potRemaining').innerHTML = `${fmtNum(remaining)}<small>${s.earning ? 'in the pot' : 'remaining'}</small>`;
     $('potMeta').textContent = s.earning
       ? `Flags: +${fmtNum(s.earned)} · Spent: ${fmtNum(spent)} · Start: ${fmtNum(s.base)}`
       : `Spent: ${fmtNum(spent)} · Start: ${fmtNum(start)}`;
-    $('potFill').style.height = `${Math.round(ratio * 100)}%`;
-
-    const markTop = v => `${100 - Math.max(0, Math.min(100, (v / start) * 100))}%`;
-    $('potGoldMark').style.top = markTop(gold);
-    $('potSilverMark').style.top = markTop(silver);
-    $('potGoldMark').querySelector('span').textContent = `Gold ${fmtNum(gold)}`;
-    $('potSilverMark').querySelector('span').textContent = `Silver ${fmtNum(silver)}`;
+    renderCoins(remaining, Number(s.pot_start) || 10000, gold, silver);
 
     const tier = (s.tier || 'gold').toLowerCase();
     const nextDrop = tier === 'gold' ? gold - 1 : tier === 'silver' ? silver - 1 : null;
