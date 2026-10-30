@@ -24,10 +24,13 @@ a report of every participant's workflow under reports/.
 """
 import argparse
 import json
+import os
 import queue
 import re
+import shlex
 import signal
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -959,6 +962,94 @@ def define_ctf(args):
     return slug
 
 
+def _lsof(pid, *what):
+    try:
+        out = subprocess.run(["lsof", "-nP", "-a", "-p", str(pid), *what, "-Fn"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line[1:] for line in out.splitlines() if line.startswith("n")]
+
+
+def other_servers():
+    """Other serve.py processes on this computer: their pid, port, folder and database (best guess without $CTF_DB)."""
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    found = []
+    for line in out.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if not pid.isdigit() or int(pid) == os.getpid():
+            continue
+        try:
+            argv = shlex.split(command)
+        except ValueError:
+            argv = command.split()
+        script = next((a for a in argv if Path(a).name == "serve.py"), None)
+        if not script or not any("python" in Path(a).name.lower() for a in argv[:argv.index(script)]):
+            continue
+        cwd = next(iter(_lsof(pid, "-d", "cwd")), None)
+        ports = sorted({int(n.rsplit(":", 1)[1]) for n in _lsof(pid, "-iTCP", "-sTCP:LISTEN") if n.rsplit(":", 1)[-1].isdigit()})
+        db = None
+        if cwd:
+            base = Path(cwd)
+            given = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--db"), None)
+            given = given or next((a.split("=", 1)[1] for a in argv if a.startswith("--db=")), None)
+            db = (base / given).resolve() if given else (base / script).resolve().parent / "ctf.db"
+        found.append({"pid": int(pid), "ports": ports, "cwd": cwd, "db": db, "command": " ".join(argv[argv.index(script):])})
+    return found
+
+
+def check_other_servers(port):
+    """Say which other leaderboards are running and offer to stop them; those on the same database stream twice."""
+    others = other_servers()
+    if not others:
+        return
+    here = ctfdb.DB_PATH.resolve()
+    print(f"{len(others)} other leaderboard server{'s are' if len(others) > 1 else ' is'} running:", flush=True)
+    for o in others:
+        where = f"port {', '.join(map(str, o['ports']))}" if o["ports"] else "no port"
+        same = o["db"] == here
+        print(f"  pid {o['pid']:<7} {where:<11} {o['command']}", flush=True)
+        if same:
+            print("                      uses this database too, so it streams and records the same CTFs", flush=True)
+        if port in o["ports"]:
+            print(f"                      has port {port}, which this one needs", flush=True)
+    pids = " ".join(str(o["pid"]) for o in others)
+    if not sys.stdin.isatty():
+        print(f"Stop them with: kill {pids}", flush=True)
+        return
+    try:
+        answer = input(f"Stop {'them' if len(others) > 1 else 'it'} before starting? [y/N] ").strip().lower()
+    except EOFError:
+        answer = ""
+    if answer not in ("y", "yes"):
+        print(f"Leaving {'them' if len(others) > 1 else 'it'} running. To stop later: kill {pids}", flush=True)
+        return
+    for o in others:
+        try:
+            os.kill(o["pid"], signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            print(f"  Not allowed to stop pid {o['pid']}", flush=True)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and any(_alive(o["pid"]) for o in others):
+        time.sleep(.2)
+    for o in others:
+        print(f"  pid {o['pid']}: {'still running, try kill -9 ' + str(o['pid']) if _alive(o['pid']) else 'stopped'}", flush=True)
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8000)
@@ -967,6 +1058,7 @@ def main():
     ap.add_argument("--names-every", type=float, default=20, metavar="SECONDS", help="how often to check who is playing")
     ap.add_argument("--no-open", action="store_true", help="don't open a browser window")
     ap.add_argument("--no-record", action="store_true", help="don't record live log lines and names in the database")
+    ap.add_argument("--no-check", action="store_true", help="don't look for other leaderboard servers before starting")
     one = ap.add_argument_group("add or update one CTF from here (ctf.py can do more)")
     one.add_argument("--ctf", metavar="NAME", help="the CTF the options below are for; it opens by default")
     one.add_argument("--track", help="team-slug/track-slug to stream (several separated by spaces)")
@@ -990,6 +1082,13 @@ def main():
     args = ap.parse_args()
     if args.db:
         ctfdb.DB_PATH = Path(args.db).resolve()
+    if not args.no_check:
+        check_other_servers(args.port)
+    # The port comes first, so a server that can't start doesn't leave streams running.
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), None)
+    except OSError as e:
+        raise SystemExit(f"Can't listen on port {args.port} ({e.strerror}). Stop what is using it, or try another --port.")
 
     try:
         define_ctf(args)
@@ -1001,12 +1100,9 @@ def main():
               f"Change it in the dashboard or with ctf.py.", flush=True)
 
     manager = Manager(args.cli, not args.no_record, args.names_every)
+    server.RequestHandlerClass = make_handler(manager)
     manager.reconcile()
     threading.Thread(target=manager.run, daemon=True).start()
-    try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(manager))
-    except OSError as e:
-        raise SystemExit(f"Can't listen on port {args.port} ({e.strerror}). Try --port 8001.")
     server.daemon_threads = True
 
     url = f"http://localhost:{args.port}/"
