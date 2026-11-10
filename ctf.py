@@ -100,6 +100,7 @@ def describe_screen(slug):
              f"  survey link  {s.get('ctf-link-survey') or '(none)'}",
              f"  partner logo {partner}",
              f"  team label   {(shown.get('teamLabel') or '').replace(chr(10), ' | ')}",
+             f"  board theme  {s.get('ctf-board-theme') or 'classic-dark'}",
              f"  staff shown  {'yes' if s.get('ctf-include-staff') else 'no (@lanternfish.example and @instruqt.com players are hidden)'}",
              f"  hidden       {', '.join(k for k, v in (s.get('ctf-aliases') or {}).items() if v == '-') or '(nobody)'}",
              "  team"]
@@ -186,6 +187,8 @@ def main():
     sc.add_argument("--team", action="append", metavar="NAME|ROLE|IMAGE",
                     help="one team member, repeatable; replaces the whole team (role and image are optional)")
     sc.add_argument("--team-label", help='the label beside the team, "|" for a line break, like "Ask us|for help"')
+    sc.add_argument("--board-theme", choices=("classic-dark", "classic-light", "high-contrast"),
+                    help="the board's theme, for every screen showing it (the dashboard's own is set in the browser)")
     sc.add_argument("--hide", action="append", metavar="PARTICIPANT_ID", help="hide a player from the board (repeatable)")
     sc.add_argument("--unhide", action="append", metavar="PARTICIPANT_ID", help="show a hidden player again (repeatable)")
     sc.add_argument("--include-staff", choices=("yes", "no"),
@@ -279,6 +282,8 @@ def main():
                 ctfdb.set_setting(args.slug, "ctf-partner", partner_logo(args.partner))
             if args.include_staff is not None:
                 ctfdb.set_setting(args.slug, "ctf-include-staff", args.include_staff == "yes")
+            if args.board_theme is not None:
+                ctfdb.set_setting(args.slug, "ctf-board-theme", args.board_theme)
             if args.hide or args.unhide:
                 aliases = ctfdb.get_settings(args.slug).get("ctf-aliases") or {}
                 for pid in args.hide or []:
@@ -306,7 +311,7 @@ def main():
                 ctfdb.set_setting(args.slug, "ctf-display", shown)
             print(describe_screen(args.slug))
             if any(v is not None for v in (args.join, args.survey, args.partner, args.team, args.team_label,
-                                           args.include_staff, args.hide, args.unhide)):
+                                           args.include_staff, args.hide, args.unhide, args.board_theme)):
                 print("Restart serve.py to see the change: a running server keeps the screen settings it started with.")
         elif args.command == "dump":
             if not ctfdb.get_ctf(args.slug):

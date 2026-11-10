@@ -694,7 +694,8 @@ class Manager:
 
 RECORDED = "ctf:"
 # Settings a replay of a recorded run takes from it, so it looks the way the event did.
-REPLAY_SETTINGS = ("ctf-display", "ctf-aliases", "ctf-people", "ctf-include-staff", "ctf-partner", "ctf-partner-tile")
+REPLAY_SETTINGS = ("ctf-display", "ctf-aliases", "ctf-people", "ctf-include-staff", "ctf-partner", "ctf-partner-tile",
+                   "ctf-board-theme")
 _run_cache = {}
 
 
