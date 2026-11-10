@@ -1024,6 +1024,14 @@
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dash-pot .pot-grid { grid-template-columns: minmax(0, 1fr); }
   }
+  /* Pot switched off: no pot panel or pot tile on the dashboard (switch it back on in the CTF's settings).
+     On the overview the controls then take the whole width, in columns. */
+  body.dashboard-view.pot-off #dashPot, body.dashboard-view.pot-off #kpiPot { display: none; }
+  body.dashboard-view.pot-off .dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.dashboard-view.pot-off.dash-tab-overview .dash-body { grid-template-columns: minmax(0, 1fr); }
+  body.dashboard-view.pot-off.dash-tab-overview .dash-controls footer .controls {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+  @media (max-width: 900px) { body.dashboard-view.pot-off .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) {
     .row { grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 16px; }
     .rank { width: 44px; height: 44px; font-size: 20px; }
@@ -2027,6 +2035,7 @@
   function renderPot() {
     $('pot').hidden = potState.enabled === false && view !== 'dashboard';
     document.body.classList.toggle('has-pot', !$('pot').hidden);
+    document.body.classList.toggle('pot-off', potState.enabled === false);
     $('potToggle').textContent = potState.enabled === false ? 'Enable pot' : 'Disable pot';
     if (potState.enabled === false) {
       $('potMeta').textContent = 'Pot disabled for this run.';
@@ -3591,6 +3600,7 @@
     const showTab = tab => {
       if (!['overview', 'help', 'events', 'answers', 'sandboxes'].includes(tab)) tab = 'overview';
       $('dashPot').hidden = tab !== 'overview';
+      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
       $('dashHelp').hidden = tab !== 'help';
       $('dashEvents').hidden = tab !== 'events';
       $('dashAnswers').hidden = tab !== 'answers';
