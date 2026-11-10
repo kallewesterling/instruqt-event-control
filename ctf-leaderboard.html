@@ -602,6 +602,12 @@
     font: 14px var(--mono); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
   }
   #ctfForm textarea { resize: vertical; }
+  /* A line of help under the fields whose effect isn't obvious from the name. */
+  #ctfForm .field-hint { font-size: 12px; line-height: 1.4; color: var(--text-faint); }
+  #ctfForm .field-hint code { font: 12px var(--mono); color: var(--text-soft); }
+  #ctfForm .now-time { font: 12px var(--mono); color: var(--text-soft); background: none; border: 0; padding: 0; height: auto; line-height: 1.4;
+    cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  #ctfForm .now-time:hover { color: var(--text); }
   #ctfForm input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lime); }
   .form-error { margin: 0; min-height: 1.2em; color: var(--yellow); font: 13px var(--mono); }
   .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -1326,8 +1332,10 @@
       <label>Line above the title <input name="event"></label>
       <label>Kind
         <select name="mode"><option value="live">Live: stream an Instruqt track</option><option value="replay">Replay of a saved run</option></select>
+        <span class="field-hint">Live follows the Instruqt tracks below as players work. Replay plays back a run saved under reports/, to practise or show it again.</span>
       </label>
-      <label title="Its labs, stages and bonus challenges">Game <select name="game"></select></label>
+      <label title="Its labs, stages and bonus challenges">Game <select name="game"></select>
+        <span class="field-hint">Which labs, stages and bonus challenges the board scores. Picking one fills in its tracks.</span></label>
       <label class="check" title="Lanternfish and Instruqt accounts are left off the board unless this is on">
         <input type="checkbox" name="includeStaff"> Show staff accounts (for test runs)</label>
     </fieldset>
@@ -1335,7 +1343,8 @@
       <legend>Live</legend>
       <label>Tracks <input name="track" placeholder="team-slug/track-slug, separated by spaces"></label>
       <label title="Pick up an event that's already running by starting before it began">Log starts
-        <input name="since" placeholder="4h, 90m, or 2026-11-12T13:00:00+00:00"></label>
+        <input name="since" placeholder="4h, 90m, or 2026-11-12T13:00:00+00:00">
+        <span class="field-hint">Now: <button type="button" class="now-time" id="sinceNow" title="Use this time"></button></span></label>
       <label>Invites, for player names <input name="invites" placeholder="invite IDs or links, separated by spaces"></label>
       <label class="check"><input type="checkbox" name="streaming"> Stream and record this event</label>
     </fieldset>
@@ -1349,18 +1358,19 @@
     <fieldset>
       <legend>Shared pot</legend>
       <label class="check"><input type="checkbox" name="potEnabled"> Run the shared hint pot</label>
-      <label>Start <input name="potStart" type="number" min="0" step="1"></label>
-      <label>Gold from <input name="potGold" type="number" min="0" step="1"></label>
-      <label>Silver from <input name="potSilver" type="number" min="0" step="1"></label>
-      <label title="Earn and spend: what each flag captured pays into the pot. 0 keeps the pot spend-only">Each flag adds <input name="potFlagValue" type="number" min="0" step="1"></label>
-      <label title="Earn and spend: what each bonus challenge a player completes pays into the pot, once per challenge">Each bonus challenge adds <input name="potBonusValue" type="number" min="0" step="1"></label>
-      <label title="Earn and spend: what the pot starts at when flags pay in">Start when flags pay in <input name="potEarnStart" type="number" min="0" step="1"></label>
-      <label title="What the board shows next to each card code. Empty means the standard codes, unnamed. ctf.py cards --from reads them from the workshop's hints folder">Cards, one per line: code and name
+      <label class="pot-field">Start <input name="potStart" type="number" min="0" step="1"></label>
+      <label class="pot-field">Gold from <input name="potGold" type="number" min="0" step="1"></label>
+      <label class="pot-field">Silver from <input name="potSilver" type="number" min="0" step="1"></label>
+      <label class="pot-field" title="Earn and spend: what each flag captured pays into the pot. 0 keeps the pot spend-only">Each flag adds <input name="potFlagValue" type="number" min="0" step="1"></label>
+      <label class="pot-field" title="Earn and spend: what each bonus challenge a player completes pays into the pot, once per challenge">Each bonus challenge adds <input name="potBonusValue" type="number" min="0" step="1"></label>
+      <label class="pot-field" title="Earn and spend: what the pot starts at when flags pay in">Start when flags pay in <input name="potEarnStart" type="number" min="0" step="1"></label>
+      <label class="pot-field" title="What the board shows next to each card code. Empty means the standard codes, unnamed. ctf.py cards --from reads them from the workshop's hints folder">Cards, one per line: code and name
         <textarea name="cards" rows="5" placeholder="A9 The quiet one"></textarea></label>
     </fieldset>
     <fieldset class="wide">
       <legend>On screen</legend>
-      <label>Team label <input name="teamLabel" placeholder="Lanternfish team here today"></label>
+      <label>Team label <input name="teamLabel" placeholder="Lanternfish team | here today">
+        <span class="field-hint">Shown in capitals above the team. Put <code>|</code> where the line breaks: <code>Lanternfish team | here today</code>.</span></label>
       <label>Lanternfish team, one per line: name | role | image
         <textarea name="team" rows="4" placeholder="Marina Reyes | Staff Developer Relations Engineer | assets/team/marina-reyes.png"></textarea></label>
       <label>Join link <input name="linkJoin" placeholder="https://"></label>
@@ -3580,6 +3590,19 @@
     ctfForm.querySelectorAll('[data-mode]').forEach(el => { el.hidden = el.dataset.mode !== F.mode.value; });
   }
   F.mode.onchange = showModeFields;
+  // The pot's own settings only matter when the pot runs.
+  function showPotFields() { ctfForm.querySelectorAll('.pot-field').forEach(el => { el.hidden = !F.potEnabled.checked; }); }
+  F.potEnabled.onchange = showPotFields;
+  // "Now" under Log starts, in the same format the field takes: local time with its UTC offset.
+  function isoNow() {
+    const d = new Date(), pad = n => String(Math.abs(n)).padStart(2, '0'), off = -d.getTimezoneOffset();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+      `${off < 0 ? '-' : '+'}${pad(Math.trunc(off / 60))}:${pad(off % 60)}`;
+  }
+  let nowTimer = null;
+  function tickNow() { $('sinceNow').textContent = isoNow(); }
+  $('sinceNow').onclick = () => { F.since.value = isoNow(); F.since.focus(); };
+  $('ctfDialog').addEventListener('close', () => { clearInterval(nowTimer); nowTimer = null; });
   // Picking a game fills in its tracks, unless other tracks have been typed in.
   const GAMES = BOOT?.games || {};
   const gameTracks = name => (GAMES[name]?.labs || []).map(l => l.track).filter(Boolean).join(' ');
@@ -3621,6 +3644,8 @@
     F.linkJoin.value = links.join || '';
     F.linkSurvey.value = links.survey || '';
     showModeFields();
+    showPotFields();
+    tickNow(); clearInterval(nowTimer); nowTimer = setInterval(tickNow, 1000);
     $('ctfFormError').textContent = '';
     $('ctfDialog').showModal();
   }
