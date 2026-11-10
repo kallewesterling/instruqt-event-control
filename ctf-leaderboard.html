@@ -822,6 +822,50 @@
 
   .dash-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
   .dash-pot { min-height: 0; min-width: 0; }
+  /* Overview column: the at-a-glance panels, then the pot. Each panel can be switched off in the cogwheel menu. */
+  .dash-ovcol { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; overflow-y: auto; padding-right: 2px; }
+  .dash-ovcol[hidden] { display: none; }
+  .dash-ovcol .dash-pot { flex: 1 0 360px; }
+  .ov-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; }
+  .ov-row:not(:has(.ov-panel:not([hidden]))) { display: none; }
+  .ov-row:has(.ov-panel[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .ov-panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px 16px 14px; min-width: 0; }
+  .ov-panel[hidden], [data-ov][hidden] { display: none !important; }
+  .ov-panel h2 { margin: 0 0 10px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .ov-panel h2 b { color: var(--text); font-weight: 600; }
+  .ov-panel h2 > span:last-child:not(:first-child) { letter-spacing: 0; text-transform: none; font-weight: 400; }
+  .ov-link { height: auto; padding: 0; border: 0; background: none; font: 600 12px var(--mono); color: var(--cyan); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .ov-funnel { display: flex; align-items: flex-end; gap: 8px; height: 104px; }
+  .ov-funnel .gap { width: 6px; }
+  .ov-fbar { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: center; height: 100%; gap: 3px; }
+  .ov-fbar .n { font: 700 15px var(--mono); }
+  .ov-fbar .bar { border-radius: 5px 5px 2px 2px; background: var(--accent); min-height: 3px; }
+  .ov-fbar.idle .bar { background: var(--line); }
+  .ov-fbar.done .bar { background: var(--lime); }
+  .ov-fbar.hot .bar { background: var(--warn); }
+  .ov-fbar label { font: 600 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ov-pace { display: grid; gap: 6px; font-size: 14px; }
+  .ov-pace .big { font: 700 26px/1.1 var(--mono); }
+  .ov-pace .big small { font: 600 13px var(--mono); color: var(--muted); }
+  .ov-pace .line { color: var(--text-soft); font-size: 13px; }
+  .ov-pace .ok { color: var(--ok); } .ov-pace .risk { color: var(--warn); }
+  .ov-pace .muted { color: var(--muted); font-size: 13px; }
+  .ov-needs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ov-needs .help-card { padding: 10px 12px; gap: 4px; }
+  .ov-needs .help-card .hc-who { font-size: 15px; }
+  .ov-needs .help-card .hc-where, .ov-needs .help-card .hc-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ov-needs .empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  .kpi-fresh { margin-top: 6px; font: 12px var(--mono); color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .kpi-fresh::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .8; }
+  .kpi-fresh.ok { color: var(--ok); }
+  .kpi-fresh.warn { color: var(--warn); }
+  .kpi-fresh.bad { color: var(--bad); font-weight: 600; }
+  .kpi-fresh:empty { display: none; }
+  .dash-menu-ov { display: grid; gap: 6px; margin-top: 8px; }
+  .dash-menu-ov label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+  .dash-menu-ov input { width: 15px; height: 15px; accent-color: var(--accent); }
+  @media (max-width: 1280px) { .ov-needs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ov-needs .help-card:nth-child(3) { display: none; } }
   .dash-pot .pot { max-width: none; margin: 0; padding: 0; height: 100%; }
   .dash-pot .pot-box { height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 16px 18px; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .dash-pot .pot-grid { flex: 1; min-height: 0; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: stretch; }
@@ -1312,6 +1356,8 @@
                 <option value="high-contrast">High contrast</option>
               </select>
               <button type="button" class="mode-switch" id="boardThemeMode" role="switch" aria-checked="false" aria-label="Board light mode"></button></div>
+            <h4>Overview</h4>
+            <div class="dash-menu-ov" id="dashMenuOv"></div>
             <h4>CTF</h4>
             <div class="dash-menu-ctf" id="dashMenuCtf"></div>
           </div>
@@ -1344,7 +1390,8 @@
       <div class="kpi" id="kpiPot"><div class="kpi-top"><span class="kpi-icon">◆</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
         <div class="kpi-label">Shared pot</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
       <div class="kpi" id="kpiPlayers"><div class="kpi-top"><span class="kpi-icon">●</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
-        <div class="kpi-label">Players</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
+        <div class="kpi-label">Players</div><div class="kpi-value"></div><div class="kpi-sub"></div>
+        <div class="kpi-fresh" id="kpiFresh" data-ov="fresh" title="How long ago the newest Instruqt log line was logged"></div></div>
       <div class="kpi" id="kpiFlags"><div class="kpi-top"><span class="kpi-icon">⚑</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
         <div class="kpi-label">Flags captured</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
       <div class="kpi" id="kpiClock"><div class="kpi-top"><span class="kpi-icon">◷</span>
@@ -1355,7 +1402,23 @@
         <div class="kpi-label">Countdown</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
     </div>
     <div class="dash-body">
-      <div class="dash-pot" id="dashPot"></div>
+      <div class="dash-ovcol" id="dashOvCol" hidden>
+        <div class="ov-row" id="ovRow">
+          <section class="ov-panel" id="ovFunnel" data-ov="funnel">
+            <h2><span>Where everyone is</span><span id="ovFunnelNote"></span></h2>
+            <div class="ov-funnel" id="ovFunnelBars"></div>
+          </section>
+          <section class="ov-panel" id="ovPace" data-ov="pace">
+            <h2><span>Pace against the clock</span></h2>
+            <div class="ov-pace" id="ovPaceBody"></div>
+          </section>
+        </div>
+        <section class="ov-panel" id="ovNeeds" data-ov="needs">
+          <h2><span>Needs a check-in · <b id="ovNeedsCount">0</b></span><button type="button" class="ov-link" id="ovNeedsAll">See all</button></h2>
+          <div class="ov-needs" id="ovNeedsList"></div>
+        </section>
+        <div class="dash-pot" id="dashPot"></div>
+      </div>
       <div class="dash-help" id="dashHelp" hidden>
         <section class="help-panel">
           <h2><span>Needs a check-in · <b id="helpCount">0</b></span><span>most urgent first</span></h2>
@@ -1600,7 +1663,7 @@
   const BOOT = window.CTF_BOOT;
   const CLIENT = Math.random().toString(36).slice(2);
   const settings = BOOT ? { ...BOOT.settings } : null;
-  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab', 'ctf-unnamed-dismissed', 'ctf-dash-theme', 'ctf-dash-collapsed']);
+  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab', 'ctf-unnamed-dismissed', 'ctf-dash-theme', 'ctf-dash-collapsed', 'ctf-dash-overview']);
   let saving = Promise.resolve();
   const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const store = {
@@ -2367,7 +2430,7 @@
     });
     prevRanks = new Map(top.map((p, i) => [p.id, i]));
     prevSolved = new Map(list.map(p => [p.id, p.flags + p.bonusCount]));
-    if (view === 'dashboard') { helpPlayers = visible; helpHidden = list.filter(p => p.hidden); renderHelp(); renderEvents(); renderAnswers(); renderUnnamed(); renderSandboxes(); renderLogs(); }
+    if (view === 'dashboard') { helpPlayers = visible; helpHidden = list.filter(p => p.hidden); renderHelp(); renderEvents(); renderAnswers(); renderUnnamed(); renderSandboxes(); renderLogs(); renderOverview(); }
   }
 
   // ---------- unnamed players alert (dashboard) ----------
@@ -2726,8 +2789,141 @@
     else checkedIn[id] = { sig: b.dataset.sig, t: final.frozenAt || clockNow() };
     store.set('ctf-checked-in', checkedIn);
     renderHelp();
+    renderOverview();
   });
   setInterval(renderHelp, 30000);
+
+  // ---------- Overview: at-a-glance panels ----------
+  // One entry per panel; the cogwheel menu lists them, and which are shown is remembered per browser.
+  const OV_PANELS = [
+    { key: 'funnel', label: 'Where everyone is', el: 'ovFunnel' },
+    { key: 'pace', label: 'Pace against the clock', el: 'ovPace' },
+    { key: 'needs', label: 'Needs a check-in', el: 'ovNeeds' },
+    { key: 'fresh', label: 'Log freshness (Players tile)', el: 'kpiFresh' },
+  ];
+  let ovShown = { funnel: true, pace: true, needs: true, fresh: true, ...store.get('ctf-dash-overview', {}) };
+  function applyOvPanels() {
+    for (const p of OV_PANELS) $(p.el).hidden = !ovShown[p.key];
+  }
+  $('dashMenuOv').innerHTML = OV_PANELS.map(p =>
+    `<label><input type="checkbox" data-ov-key="${p.key}"${ovShown[p.key] ? ' checked' : ''}> ${esc(p.label)}</label>`).join('');
+  $('dashMenuOv').addEventListener('change', e => {
+    const k = e.target.dataset.ovKey;
+    if (!k) return;
+    ovShown = { ...ovShown, [k]: e.target.checked };
+    store.set('ctf-dash-overview', ovShown);
+    applyOvPanels();
+    renderOverview();
+  });
+  applyOvPanels();
+
+  // When the countdown started and how long it has left, live or in a replay; null before it has been started.
+  function countdownWindow() {
+    const now = clockNow();
+    if (replay) {
+      const c = replay.countdown;
+      return c ? { start: c.start, end: c.start + c.duration, left: Math.max(0, c.start + c.duration - now), duration: c.duration } : null;
+    }
+    const left = final.frozenAt ? 0 : remaining();
+    if (!timer.endsAt && left >= timer.duration && !final.frozenAt) return null;
+    return { start: now - (timer.duration - left), end: now + left, left, duration: timer.duration, paused: !timer.endsAt };
+  }
+
+  function renderOverview() {
+    if (view !== 'dashboard' || $('dashOvCol').hidden) return;
+    const now = final.frozenAt || clockNow();
+    const flagCount = GAME.flagStages.length;
+    const players = helpPlayers;
+
+    // Where everyone is: players on each stage right now, then finished.
+    if (ovShown.funnel) {
+      const stages = [...GAME.flagStages, GAME.bonusStage];
+      const waiting = players.filter(p => p.stage === null && !p.done).length;
+      const done = players.filter(p => p.done).length;
+      const on = stages.map(s => players.filter(p => !p.done && p.stage === s).length);
+      const max = Math.max(1, waiting, done, ...on);
+      const crowd = Math.max(3, Math.ceil(players.length * .4));
+      const bar = (cls, n, label, tip) => `<div class="ov-fbar ${cls}" title="${esc(tip)}"><span class="n">${n || ''}</span>` +
+        `<div class="bar" style="height:${n / max * 64}px"></div><label>${esc(label)}</label></div>`;
+      $('ovFunnelBars').innerHTML = bar('idle', waiting, 'Start', `${waiting} starting up, no stage yet`) +
+        stages.map((s, i) => (i && s === GAME.bonusStage ? '<div class="gap"></div>' : '') +
+          bar(on[i] >= crowd && s !== GAME.bonusStage ? 'hot' : '', on[i], s === GAME.bonusStage ? 'Bonus' : shortStage(s),
+            `${on[i]} on ${GAME.label(s)}`)).join('') +
+        '<div class="gap"></div>' + bar('done', done, 'Done', `${done} finished, bonus checked`);
+      const crowded = stages.map((s, i) => ({ s, n: on[i] })).filter(x => x.s !== GAME.bonusStage && x.n >= crowd);
+      $('ovFunnelNote').textContent = !players.length ? 'Waiting for players'
+        : crowded.length ? `${crowded.map(x => `${x.n} on ${shortStage(x.s)}`).join(', ')}: a hint for the room?` : `${players.length} players`;
+    }
+
+    // Pace: from each player's own rate since they (or the countdown) started, who will have every flag by the end.
+    if (ovShown.pace) {
+      const w = countdownWindow();
+      let html;
+      if (!players.length) html = '<div class="muted">Waiting for players.</div>';
+      else if (!w) html = '<div class="muted">Starts once the countdown is running.</div>';
+      else {
+        const all = players.filter(p => p.flags >= flagCount).length;
+        let onTrack = 0, risk = 0, none = 0, early = 0;
+        for (const p of players) {
+          if (p.flags >= flagCount) continue;
+          const from = Math.max(p.start, w.start), mins = (now - from) / 60000;
+          if (!p.flags) { none++; continue; }
+          if (mins < 3) { early++; continue; }
+          const need = (flagCount - p.flags) / (p.flags / mins) * 60000;
+          if (now + need <= w.end) onTrack++; else risk++;
+        }
+        const flags = players.reduce((n, p) => n + p.flags, 0);
+        const ran = Math.max(1, (now - w.start) / 60000);
+        html = `<div class="big">${all + onTrack} <small>of ${players.length}</small></div>` +
+          `<div class="line">on course to have every flag by the end</div>` +
+          `<div class="line"><span class="ok">${all} have them all</span> · <span class="ok">${onTrack} on track</span> · ` +
+          `<span class="risk">${risk} behind</span>${none ? ` · ${none} with no flag yet` : ''}${early ? ` · ${early} just started` : ''}</div>` +
+          `<div class="line">${(flags / ran * 10).toFixed(1)} flags per 10 min across the room · ` +
+          `${w.left ? `${fmtDuration(Math.round(w.left / 1000))} left${w.paused ? ' (paused)' : ''}` : "time's up"}</div>`;
+      }
+      $('ovPaceBody').innerHTML = html;
+    }
+
+    // Needs a check-in: the top three from Who needs help, with the same Checked in button.
+    if (ovShown.needs) {
+      const needs = players.map(p => ({ p, n: needOf(p, now) })).filter(x => x.n && !x.n.seen)
+        .sort((a, b) => HELP_ORDER[a.n.need] - HELP_ORDER[b.n.need] || b.n.onFor - a.n.onFor);
+      $('ovNeedsCount').textContent = needs.length;
+      $('ovNeedsAll').hidden = needs.length <= 3;
+      $('ovNeedsAll').textContent = `See all ${needs.length}`;
+      $('ovNeedsList').innerHTML = needs.slice(0, 3).map(({ p, n }) => `
+        <div class="help-card ${n.need}">
+          <div class="hc-top"><span class="hc-who">${esc(displayName(p))}</span><span class="hc-tag">${HELP_TAG[n.need]}</span></div>
+          <div class="hc-where">${p.stage === null ? 'Starting up' : n.open ? `On ${esc(GAME.label(p.stage))} for ${n.onFor} min` : `Last on ${esc(GAME.label(p.stage))}`}</div>
+          <div class="hc-why">${esc(n.why)}</div>
+          <div class="hc-act"><span></span><button type="button" data-checkin="${esc(p.id)}" data-sig="${esc(n.sig)}">Checked in</button></div>
+        </div>`).join('') || '<div class="empty">Nobody right now.</div>';
+    }
+    renderFresh();
+  }
+
+  // Log freshness: how long since the newest log line. Quiet is only a worry while the countdown runs.
+  function renderFresh() {
+    if (view !== 'dashboard' || !ovShown.fresh) return;
+    const el = $('kpiFresh');
+    let newest = 0;
+    for (let i = entries.length - 1, n = 0; i >= 0 && n < 200; i--, n++) newest = Math.max(newest, Date.parse(entries[i].t) || 0);
+    if (!newest) { el.textContent = 'No log lines yet'; el.className = 'kpi-fresh'; return; }
+    const ago = Math.max(0, Math.round((clockNow() - newest) / 1000));
+    const running = replay ? !replay.paused : !!timer.endsAt;
+    el.textContent = `Last log line ${ago < 90 ? `${ago} s` : fmtDuration(ago)} ago`;
+    el.className = 'kpi-fresh' + (!running ? '' : ago > 300 ? ' bad' : ago > 120 ? ' warn' : ' ok');
+  }
+  setInterval(renderFresh, 5000);
+  setInterval(renderOverview, 15000); // pace and time on stage move with the clock, not only with new log lines
+  $('ovNeedsList').addEventListener('click', e => {
+    const b = e.target.closest('[data-checkin]');
+    if (!b) return;
+    checkedIn = { ...checkedIn, [b.dataset.checkin]: { sig: b.dataset.sig, t: final.frozenAt || clockNow() } };
+    store.set('ctf-checked-in', checkedIn);
+    renderHelp();
+    renderOverview();
+  });
 
   function rename(p) {
     const current = aliases[p.id] && aliases[p.id] !== '-' ? aliases[p.id] : displayName(p);
@@ -3138,6 +3334,7 @@
     if (timer.endsAt || replay) tick = setInterval(drawClock, 250);
     drawClock();
     renderEvents();
+    renderOverview();
   }
   function toggleClock() {
     if (replay) return replayCommand(replay.paused ? 'play' : 'pause');
@@ -3717,6 +3914,7 @@
     const showTab = tab => {
       if (!['overview', 'help', 'events', 'answers', 'sandboxes', 'logs'].includes(tab)) tab = 'overview';
       $('dashPot').hidden = tab !== 'overview';
+      $('dashOvCol').hidden = tab !== 'overview';
       for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes', 'logs']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
       $('dashHelp').hidden = tab !== 'help';
       $('dashEvents').hidden = tab !== 'events';
@@ -3730,7 +3928,9 @@
       renderAnswers(true);
       renderSandboxes(true);
       renderLogs(true);
+      renderOverview();
     };
+    $('ovNeedsAll').onclick = () => showTab('help');
     // The connection badge opens the logs it is talking about.
     $('dashLive').addEventListener('click', () => showTab('logs'));
     $('dashLive').addEventListener('keydown', e => { if (e.key === 'Enter') showTab('logs'); });
