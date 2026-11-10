@@ -24,11 +24,12 @@
     --mono: "Brand Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Theme tokens. classic-dark (the default) is the original look; the themes below only override these. */
     --surface: rgb(255 255 255 / .05); --surface-soft: rgb(255 255 255 / .03);
-    --glass: rgb(20 0 61 / .55); --chrome: rgb(20 0 61 / .7); --dash-bg: #1b0a4b; --table-head: #2a1460;
+    --glass: rgb(20 0 61 / .55); --glass-solid: rgb(24 4 70 / .9); --chrome: rgb(20 0 61 / .7); --dash-bg: #1b0a4b; --table-head: #2a1460;
     --text-soft: rgb(241 236 254 / .8); --text-faint: rgb(241 236 254 / .55);
     --line-soft: rgb(192 168 253 / .12); --code-bg: rgb(0 0 0 / .28);
     --ok: #3ddc84; --warn: #e0c400; --bad: #ff6b6b; --bad-soft: #ffb4a2; --pink: #ff6ec7;
     --orange-text: #ffc2b4; --struggle-text: #ffc58a; --glow-opacity: 1;
+    --dot-color: #9d7af6; --dot-fill: #c0a8fd; --dots-opacity: 1;
   }
   /* classic-light: for bright rooms and projectors that wash out dark backgrounds. */
   :root[data-theme="classic-light"] {
@@ -37,28 +38,62 @@
     --line: rgb(50 0 175 / .2); --line-soft: rgb(50 0 175 / .1);
     --panel: rgb(20 0 61 / .04); --panel-2: rgb(20 0 61 / .08);
     --surface: rgb(255 255 255 / .75); --surface-soft: rgb(255 255 255 / .55);
-    --glass: rgb(255 255 255 / .78); --chrome: rgb(255 255 255 / .9); --code-bg: rgb(20 0 61 / .07);
+    --glass: rgb(255 255 255 / .78); --glass-solid: rgb(255 255 255 / .93); --chrome: rgb(255 255 255 / .9); --code-bg: rgb(20 0 61 / .07);
     --accent-highlight: #5a2fd6; --cyan: #08708a; --lime: #0e7f3f; --fuchsia: #a70f97;
     --yellow: #7d6300; --orange: #c2401f; --red: #c8102e; --gray: #4b4470;
     --ok: #0e7f3f; --warn: #7d6300; --bad: #c8102e; --bad-soft: #a8331b; --pink: #a70f97;
     --orange-text: #9c3016; --struggle-text: #9a4d00; --glow-opacity: .18;
+    /* Mid-purple marks at half strength: visible on the light background without competing with the text. */
+    --dot-color: #8b74e6; --dot-fill: #6a4bd8; --dots-opacity: .55;
   }
   /* high-contrast: black and white with saturated status colours, for accessibility and bad screens. */
-  :root[data-theme="high-contrast"] {
+  :root[data-theme="high-contrast-dark"] {
     --bg: #000; --dash-bg: #000; --table-head: #1a1a1a;
     --text: #fff; --muted: #e8e8e8; --text-soft: #fff; --text-faint: #dcdcdc;
     --line: rgb(255 255 255 / .7); --line-soft: rgb(255 255 255 / .45);
     --panel: #0d0d0d; --panel-2: #1a1a1a; --surface: #0d0d0d; --surface-soft: #080808;
-    --glass: rgb(0 0 0 / .92); --chrome: #000; --code-bg: #1f1f1f;
+    --glass: rgb(0 0 0 / .92); --glass-solid: #000; --chrome: #000; --code-bg: #1f1f1f;
     --accent-highlight: #e0d4ff; --cyan: #00e5ff; --lime: #00ff6a; --fuchsia: #ff5cff;
     --yellow: #ffea00; --orange: #ff9100; --red: #ff5252; --gray: #fff;
     --ok: #00ff6a; --warn: #ffea00; --bad: #ff5252; --bad-soft: #ff9e80; --pink: #ff5cff;
     --orange-text: #ffd0b0; --struggle-text: #ffcc80; --glow-opacity: 0;
+    --dot-color: #8a8a8a; --dot-fill: #ffffff; --dots-opacity: .55;
   }
-  .glow, #dots { opacity: var(--glow-opacity); }
+  /* high-contrast-light: white and black, with dark saturated status colours. */
+  :root[data-theme="high-contrast-light"] {
+    --bg: #fff; --dash-bg: #fff; --table-head: #ececec;
+    --text: #000; --muted: #1f1f1f; --text-soft: #000; --text-faint: #2b2b2b;
+    --line: rgb(0 0 0 / .75); --line-soft: rgb(0 0 0 / .45);
+    --panel: #f4f4f4; --panel-2: #e6e6e6; --surface: #fff; --surface-soft: #f7f7f7;
+    --glass: rgb(255 255 255 / .95); --glass-solid: #fff; --chrome: #fff; --code-bg: #ececec;
+    --accent: #3200af; --accent-highlight: #3200af; --cyan: #005f73; --lime: #006b2e; --fuchsia: #8a007a;
+    --yellow: #6b4f00; --orange: #a33000; --red: #b0001e; --gray: #000;
+    --ok: #006b2e; --warn: #6b4f00; --bad: #b0001e; --bad-soft: #8c2200; --pink: #8a007a;
+    --orange-text: #7a2400; --struggle-text: #7a3c00; --glow-opacity: 0;
+    --dot-color: #6d6d6d; --dot-fill: #000; --dots-opacity: .45;
+  }
+  .glow { opacity: var(--glow-opacity); }
+  #dots { opacity: var(--dots-opacity); }
+  /* Prowlers redraw the field every frame. A backdrop blur on top of it would be recomputed every frame too,
+     which is what made the board lag, so while they run the panels go solid instead of frosted. */
+  body.prowling * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  body.prowling { --glass: var(--glass-solid); }
   /* The Lanternfish wordmark is white: on the light theme, show it dark. */
-  :root[data-theme="classic-light"] img[src$="org-logo.svg"] { filter: brightness(0); opacity: .88; }
-  .theme-pick { display: flex; align-items: center; gap: 6px; margin-top: 8px; font: 12px var(--mono); color: var(--muted); }
+  :root[data-mode="light"] img[src$="org-logo.svg"] { filter: brightness(0); opacity: .88; }
+  /* Label on its own line, then the family dropdown and the dark/light switch side by side, so it fits the sidebar. */
+  .theme-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin-top: 10px;
+    font: 12px var(--mono); color: var(--muted); }
+  .theme-pick > span { grid-column: 1 / -1; }
+  .theme-pick select { width: 100%; min-width: 0; }
+  .dash-side .mode-switch { height: 26px; line-height: 1; padding: 0; }
+  .mode-switch { position: relative; flex: none; width: 52px; height: 26px; padding: 0; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface); cursor: pointer; font: 12px/1 var(--mono); color: var(--muted); }
+  /* The icon shows the current mode, on the side the knob isn't. */
+  .mode-switch::before { content: "☾"; position: absolute; right: 8px; top: 6px; }
+  .mode-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent-highlight); transition: transform .18s ease; }
+  .mode-switch[aria-checked="true"]::before { content: "☀"; right: auto; left: 7px; }
+  .mode-switch[aria-checked="true"]::after { transform: translateX(26px); }
   .theme-pick select { font: 12px var(--mono); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -90,7 +125,7 @@
     50% { --glow: #2bbafd; }
     75% { --glow: #7545fb; }
   }
-  #dots { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; color: #9d7af6; fill: #c0a8fd; }
+  #dots { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; color: var(--dot-color); fill: var(--dot-fill); }
   @media (prefers-reduced-motion: reduce) { .glow span { animation: none; } }
 
   .topbar { display: flex; justify-content: space-between; align-items: center; padding: 22px 28px 0; }
@@ -419,7 +454,7 @@
   select option { background: var(--dash-bg); color: var(--text); }
   /* White on accent in every theme: the light theme's dark text would sink into it. */
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  :root[data-theme="classic-light"] button.primary:hover { filter: brightness(1.1); }
+  :root[data-mode="light"] button.primary:hover { filter: brightness(1.1); }
   button:hover { filter: brightness(1.2); }
   button:disabled, input:disabled { opacity: .4; cursor: not-allowed; filter: none; }
   body.replay #clockReset { border-color: var(--cyan); color: var(--cyan); }
@@ -1013,18 +1048,18 @@
     <div class="dash-brand">
       <img src="assets/org-logo.svg" alt="Logo">
       <small>Leaderboard dashboard</small>
-      <label class="theme-pick">Dashboard
-        <select id="themePick" title="This dashboard's theme, in this browser only">
-          <option value="classic-dark">Lanternfish dark</option>
-          <option value="classic-light">Lanternfish light</option>
+      <div class="theme-pick" title="The dashboard's theme, in this browser only"><span>Dashboard</span>
+        <select id="themePick" aria-label="Dashboard theme">
+          <option value="classic">Classic</option>
           <option value="high-contrast">High contrast</option>
-        </select></label>
-      <label class="theme-pick">Board
-        <select id="boardThemePick" title="The board's theme, for every screen showing this CTF's board. Add ?theme=… to one screen's address to pin it instead.">
-          <option value="classic-dark">Lanternfish dark</option>
-          <option value="classic-light">Lanternfish light</option>
+        </select>
+        <button type="button" class="mode-switch" id="themeMode" role="switch" aria-checked="false" aria-label="Dashboard light mode"></button></div>
+      <div class="theme-pick" title="The board's theme, for every screen showing this CTF's board. Add ?theme=… to one screen's address to pin it instead."><span>Board</span>
+        <select id="boardThemePick" aria-label="Board theme">
+          <option value="classic">Classic</option>
           <option value="high-contrast">High contrast</option>
-        </select></label>
+        </select>
+        <button type="button" class="mode-switch" id="boardThemeMode" role="switch" aria-checked="false" aria-label="Board light mode"></button></div>
     </div>
     <nav class="dash-nav" id="dashNav">
       <button type="button" data-tab="overview">Overview</button>
@@ -1309,23 +1344,43 @@
   };
 
   // ---------- themes ----------
-  // Two separate choices. The dashboard's is per browser (it's your screen). The board's is a setting of the
-  // CTF, so every screen showing the board follows it live, including one on another computer. Both are set
-  // from the dashboard's sidebar. ?theme= in an address wins over either, to pin one screen.
-  // The colour tokens are on :root in the stylesheet.
-  const THEMES = ['classic-dark', 'classic-light', 'high-contrast'];
-  const themeFor = () => query.get('theme') || (view === 'dashboard'
-    ? store.get('ctf-dash-theme', 'classic-dark') : store.get('ctf-board-theme', 'classic-dark'));
-  function applyTheme(t = themeFor()) {
-    if (!THEMES.includes(t)) t = 'classic-dark';
-    if (t === 'classic-dark') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-    const dash = document.getElementById('themePick'), board = document.getElementById('boardThemePick');
-    if (dash) dash.value = THEMES.includes(store.get('ctf-dash-theme')) ? store.get('ctf-dash-theme') : 'classic-dark';
-    if (board) board.value = THEMES.includes(store.get('ctf-board-theme')) ? store.get('ctf-board-theme') : 'classic-dark';
+  // A theme is a family (Lanternfish, High contrast) and a mode (dark, light), stored together as
+  // "<family>-<mode>". Two separate choices: the dashboard's is per browser (it's your screen); the board's
+  // is a setting of the CTF, so every screen showing the board follows it live, including one on another
+  // computer. Both are set from the dashboard's sidebar. ?theme= in an address wins over either, to pin
+  // one screen. The colour tokens are on :root in the stylesheet.
+  const FAMILIES = ['classic', 'high-contrast'];
+  const normTheme = t => {
+    if (t === 'high-contrast') t = 'high-contrast-dark';  // the name before light mode existed
+    const m = String(t || '').match(/^(.*)-(dark|light)$/);
+    return m && FAMILIES.includes(m[1]) ? { family: m[1], mode: m[2], name: t } : { family: 'classic', mode: 'dark', name: 'classic-dark' };
+  };
+  const themeFor = () => normTheme(query.get('theme') || (view === 'dashboard'
+    ? store.get('ctf-dash-theme', 'classic-dark') : store.get('ctf-board-theme', 'classic-dark')));
+  function applyTheme() {
+    const t = themeFor();
+    const root = document.documentElement;
+    if (t.name === 'classic-dark') delete root.dataset.theme; else root.dataset.theme = t.name;
+    root.dataset.mode = t.mode;
+    // The mark field reads its colours on resize, so nudge it to pick up the new theme's.
+    dispatchEvent(new Event('resize'));
+    for (const [pick, mode, key] of [['themePick', 'themeMode', 'ctf-dash-theme'], ['boardThemePick', 'boardThemeMode', 'ctf-board-theme']]) {
+      const cur = normTheme(store.get(key, 'classic-dark'));
+      const sel = document.getElementById(pick), sw = document.getElementById(mode);
+      if (sel) sel.value = cur.family;
+      if (sw) sw.setAttribute('aria-checked', String(cur.mode === 'light'));
+    }
   }
   applyTheme();
-  document.getElementById('themePick')?.addEventListener('change', e => { store.set('ctf-dash-theme', e.target.value); applyTheme(); });
-  document.getElementById('boardThemePick')?.addEventListener('change', e => { store.set('ctf-board-theme', e.target.value); applyTheme(); });
+  for (const [pick, mode, key] of [['themePick', 'themeMode', 'ctf-dash-theme'], ['boardThemePick', 'boardThemeMode', 'ctf-board-theme']]) {
+    document.getElementById(pick)?.addEventListener('change', e => {
+      store.set(key, `${e.target.value}-${normTheme(store.get(key, 'classic-dark')).mode}`); applyTheme();
+    });
+    document.getElementById(mode)?.addEventListener('click', () => {
+      const cur = normTheme(store.get(key, 'classic-dark'));
+      store.set(key, `${cur.family}-${cur.mode === 'light' ? 'dark' : 'light'}`); applyTheme();
+    });
+  }
   // Opened as a file, the dashboard and the public screen are windows of one browser: saved settings reach the other
   // through storage events, and the unsaved "Test ending" preview goes over this channel.
   const channel = !BOOT && 'BroadcastChannel' in window ? new BroadcastChannel('ctf-leaderboard') : null;
@@ -2817,6 +2872,9 @@
   // A field of square marks with a pointer lens,
   // responsive pitch, and subtle color lift from text color to fill color.
   const dotField = (() => {
+    // Fast path (2026-11-10): the resting grid is drawn once into an offscreen canvas and copied in each
+    // frame; only the marks near the pointer or a prowler are worked out and redrawn on top. The grid is
+    // regular, so those marks are found by row and column from a bounding box, never by checking them all.
     const canvas = $('dots');
     const ctx = canvas.getContext('2d');
     if (!ctx) return { ripple() {} };
@@ -2828,40 +2886,92 @@
     ];
     const DOT = { size: 3.3, grow: 2.3, push: 3.8, peak: .92, hotAt: .55 };
     const REST = .24;
-    let dots = [];
-    let w = 0, h = 0, radius = settings[0].radius;
+    const base = document.createElement('canvas');
+    const bctx = base.getContext('2d');
+    let w = 0, h = 0, radius = settings[0].radius, pitch = 24, cols = 0, rows = 0, startX = 0, startY = 0;
     let dpr = 1;
     let color = '#9d7af6';
     let fill = '#c0a8fd';
-    const pointer = { x: 0, y: 0 };
     let target = null;
     let smooth = null;
     let anim = false;
     let last = 0;
 
+    // Prowlers: three unseen things poking around the field. Each rests off screen for a while, swishes
+    // across to somewhere, noses about there for a few seconds, then swishes off again, stirring the
+    // marks it passes with a fading trail. Off with prefers-reduced-motion, or ?prowl=off.
+    const PROWL = { radius: 190, peak: .9, grow: 2.8, push: 5.5, trailStep: 16, trailLen: 14 };
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const prowlOn = !still && view !== 'dashboard' && query.get('prowl') !== 'off';
+    const offscreen = () => {
+      const side = Math.floor(Math.random() * 4), m = 160;
+      return side === 0 ? { x: -m, y: rand(0, h) } : side === 1 ? { x: w + m, y: rand(0, h) }
+        : side === 2 ? { x: rand(0, w), y: -m } : { x: rand(0, w), y: h + m };
+    };
+    const makeProwler = delay => ({ x: -999, y: -999, vx: 0, vy: 0, tx: 0, ty: 0, speed: 0,
+      state: 'rest', until: performance.now() + delay, pokes: 0, trail: [] });
+    const prowlers = prowlOn ? [makeProwler(rand(800, 3000)), makeProwler(rand(5000, 9000)), makeProwler(rand(11000, 16000))] : [];
+    // While prowlers move, nothing on top of the field may blur what's behind it: a backdrop blur over a
+    // canvas that changes every frame makes the browser redo every blur every frame, which is what lagged.
+    if (prowlers.length) document.body.classList.add('prowling');
+
+    function steer(p, now) {
+      if (p.state === 'rest' && now >= p.until) {
+        const from = offscreen();
+        Object.assign(p, from, { vx: 0, vy: 0, trail: [], state: 'swish', speed: rand(170, 260),
+          tx: rand(w * .12, w * .88), ty: rand(h * .15, h * .85), pokes: Math.floor(rand(3, 8)) });
+      } else if (p.state === 'poke' && now >= p.until) {
+        if (p.pokes-- > 0) {
+          Object.assign(p, { tx: p.x + rand(-240, 240), ty: p.y + rand(-160, 160), speed: rand(50, 120), state: 'nudge' });
+        } else {
+          const to = offscreen();
+          Object.assign(p, { tx: to.x, ty: to.y, speed: rand(200, 300), state: 'leave' });
+        }
+      }
+    }
+
+    function moveProwler(p, now, dt) {
+      steer(p, now);
+      if (p.state === 'rest') return;
+      const dx = p.tx - p.x, dy = p.ty - p.y, dist = Math.hypot(dx, dy);
+      if (dist < 6) {
+        if (p.state === 'leave') { Object.assign(p, { state: 'rest', until: now + rand(2500, 7000), x: -999, y: -999, trail: [] }); return; }
+        Object.assign(p, { state: 'poke', until: now + rand(500, 1800) });
+      }
+      // Ease towards the target: a curving swish rather than a straight line.
+      const want = p.state === 'poke' ? 0 : p.speed;
+      const ax = dist ? dx / dist * want : 0, ay = dist ? dy / dist * want : 0;
+      const k = 1 - Math.pow(.05, dt / 1000);
+      p.vx += (ax - p.vx) * k; p.vy += (ay - p.vy) * k;
+      p.x += p.vx * dt / 1000; p.y += p.vy * dt / 1000;
+      // Trail points by distance travelled, so they're evenly spaced; the head is the live position.
+      const lastPt = p.trail[0];
+      if (!lastPt || Math.hypot(p.x - lastPt.x, p.y - lastPt.y) >= PROWL.trailStep) {
+        p.trail.unshift({ x: p.x, y: p.y });
+        if (p.trail.length > PROWL.trailLen) p.trail.pop();
+      }
+    }
+
     function activeSetting(width) {
       return settings.find(s => width >= s.min) || settings[settings.length - 1];
     }
 
-    function rebuildGrid(pitch) {
-      const cols = Math.ceil(w / pitch) + 1;
-      const rows = Math.ceil(h / pitch) + 1;
-      const startX = w / 2 - Math.floor(cols / 2) * pitch;
-      const startY = h / 2 - Math.floor(rows / 2) * pitch;
-      const list = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const x = startX + c * pitch;
-          const y = startY + r * pitch;
-          if (x < -8 || x > w + 8 || y < -8 || y > h + 8) continue;
-          list.push({ x, y });
-        }
+    function drawBase() {
+      base.width = canvas.width; base.height = canvas.height;
+      bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bctx.clearRect(0, 0, w, h);
+      bctx.globalAlpha = REST;
+      bctx.fillStyle = color;
+      const size = DOT.size;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        bctx.fillRect(startX + c * pitch - size / 2, startY + r * pitch - size / 2, size, size);
       }
-      dots = list;
+      bctx.globalAlpha = 1;
     }
 
     function resize() {
-      dpr = Math.min(devicePixelRatio || 1, 2);
+      // 1.5x is plenty for 3-pixel squares and a quarter fewer pixels to push than 2x.
+      dpr = Math.min(devicePixelRatio || 1, 1.5);
       w = innerWidth;
       h = innerHeight;
       canvas.width = Math.round(w * dpr);
@@ -2869,11 +2979,23 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const s = activeSetting(w);
       radius = s.radius;
-      rebuildGrid(s.pitch);
+      pitch = s.pitch;
+      cols = Math.ceil(w / pitch) + 2;
+      rows = Math.ceil(h / pitch) + 2;
+      startX = w / 2 - Math.floor(cols / 2) * pitch;
+      startY = h / 2 - Math.floor(rows / 2) * pitch;
       const style = getComputedStyle(canvas);
       color = style.color || color;
       fill = style.fill || fill;
+      drawBase();
       draw(16);
+    }
+
+    // The marks inside a box, as [x, y] grid positions.
+    function* marksIn(x0, y0, x1, y1) {
+      const c0 = Math.max(0, Math.floor((x0 - startX) / pitch)), c1 = Math.min(cols - 1, Math.ceil((x1 - startX) / pitch));
+      const r0 = Math.max(0, Math.floor((y0 - startY) / pitch)), r1 = Math.min(rows - 1, Math.ceil((y1 - startY) / pitch));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) yield r * cols + c;
     }
 
     function draw(deltaMs) {
@@ -2884,59 +3006,71 @@
         smooth.x += (target.x - smooth.x) * ease;
         smooth.y += (target.y - smooth.y) * ease;
         if (Math.abs(target.x - smooth.x) < .1 && Math.abs(target.y - smooth.y) < .1) {
-          smooth.x = target.x;
-          smooth.y = target.y;
-        } else {
-          anim = true;
-        }
-      } else {
-        smooth = null;
-      }
+          smooth.x = target.x; smooth.y = target.y;
+        } else anim = true;
+      } else smooth = null;
 
-      const size = DOT.size;
-      const r2 = radius * radius;
       ctx.clearRect(0, 0, w, h);
-      ctx.globalAlpha = REST;
-      ctx.fillStyle = color;
-      const active = [];
-      for (const d of dots) {
-        if (smooth) {
-          const dx = d.x - smooth.x;
-          const dy = d.y - smooth.y;
-          if (dx * dx + dy * dy < r2) {
-            active.push(d);
-            continue;
-          }
-        }
-        ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
-      }
+      ctx.drawImage(base, 0, 0, w, h);
 
-      if (smooth) {
-        let currentFill = color;
-        for (const d of active) {
-          const dx = d.x - smooth.x;
-          const dy = d.y - smooth.y;
-          const dist = Math.sqrt(dx * dx + dy * dy) || .001;
-          const f = 1 - dist / radius;
-          const e = Math.min(f * f, 1);
-          const x = d.x + (dx / dist) * e * DOT.push;
-          const y = d.y + (dy / dist) * e * DOT.push;
-          const sz = size + e * DOT.grow;
-          const tone = e > DOT.hotAt ? fill : color;
-          if (tone !== currentFill) {
-            ctx.fillStyle = currentFill = tone;
+      // Every source of stirring, as points with a radius, strength and push, plus a box around them.
+      const sources = [];
+      if (smooth) sources.push({ pts: [{ x: smooth.x, y: smooth.y, k: 1 }], R: radius, peak: DOT.peak, grow: DOT.grow, push: DOT.push, hot: true });
+      for (const p of prowlers) {
+        if (p.state === 'rest') continue;
+        const n = p.trail.length, pts = [{ x: p.x, y: p.y, k: 1 }];
+        for (let i = 0; i < n; i++) pts.push({ x: p.trail[i].x, y: p.trail[i].y, k: 1 - (i + 1) / (n + 1) });
+        sources.push({ pts, R: PROWL.radius, peak: PROWL.peak, grow: PROWL.grow, push: PROWL.push, hot: false });
+      }
+      if (!sources.length) return;
+
+      const seen = new Set();
+      const size = DOT.size;
+      for (const src of sources) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const q of src.pts) { if (q.x < x0) x0 = q.x; if (q.y < y0) y0 = q.y; if (q.x > x1) x1 = q.x; if (q.y > y1) y1 = q.y; }
+        for (const idx of marksIn(x0 - src.R, y0 - src.R, x1 + src.R, y1 + src.R)) seen.add(idx);
+      }
+      for (const idx of seen) {
+        const mx = startX + (idx % cols) * pitch, my = startY + Math.floor(idx / cols) * pitch;
+        // The strongest stir on this mark from any source.
+        let best = 0, bx = 0, by = 0, bs = null;
+        for (const src of sources) {
+          const r2 = src.R * src.R;
+          for (const t of src.pts) {
+            const dx = mx - t.x, dy = my - t.y, q = dx * dx + dy * dy;
+            if (q >= r2) continue;
+            const f = 1 - Math.sqrt(q) / src.R;
+            const e = (src.hot ? f * f : f * f * (3 - 2 * f)) * t.k;
+            if (e > best) { best = e; bx = dx; by = dy; bs = src; }
           }
-          ctx.globalAlpha = REST + e * (DOT.peak - REST);
-          ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
         }
+        if (best < .02) continue;
+        const e = Math.min(best, 1);
+        const dist = Math.hypot(bx, by) || .001;
+        const x = mx + (bx / dist) * e * bs.push;
+        const y = my + (by / dist) * e * bs.push;
+        const sz = size + e * bs.grow;
+        // Take the resting mark out of the copied grid, then draw the stirred one.
+        ctx.clearRect(mx - size / 2 - .5, my - size / 2 - .5, size + 1, size + 1);
+        ctx.fillStyle = bs.hot && e > DOT.hotAt ? fill : bs.hot ? color : fill;
+        ctx.globalAlpha = REST + e * (bs.peak - REST);
+        ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
       }
       ctx.globalAlpha = 1;
     }
 
+    let prowlLast = 0;
     function frame(now) {
       const dt = Math.min(now - (last || now), 50);
       last = now;
       anim = false;
+      if (prowlers.length && !document.hidden) {
+        const pdt = Math.min(now - (prowlLast || now), 80);
+        prowlLast = now;
+        for (const p of prowlers) moveProwler(p, now, pdt || 16);
+        anim = true;
+      }
       draw(dt || 16);
       if (!still && anim) requestAnimationFrame(frame);
     }
@@ -2964,6 +3098,11 @@
     addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
     resize();
+    if (prowlers.length) {
+      ensureAnimating();
+      // A hidden tab stops requestAnimationFrame; start again when it's shown.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { prowlLast = 0; ensureAnimating(); } });
+    }
     return { ripple() {} };
   })();
 
