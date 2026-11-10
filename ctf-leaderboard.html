@@ -1014,6 +1014,12 @@
   .log-conn .dot { margin-right: 6px; vertical-align: 1px; }
   .log-table td { font: 12.5px/1.45 var(--mono); }
   .box-bad { color: var(--bad); }
+  .box-alert { border: 1px solid var(--bad); border-left-width: 6px; border-radius: 10px; padding: 10px 14px; margin: 0 0 12px;
+    background: color-mix(in srgb, var(--bad) 10%, transparent); font-size: 13px; }
+  .box-alert[hidden] { display: none; }
+  .box-alert p { margin: 4px 0 8px; color: var(--text-soft); }
+  .box-alert ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+  .box-alert .box-why { color: var(--muted); font: 12px var(--mono); overflow-wrap: anywhere; }
   /* The Logs tab takes the whole width: the controls column (Views, Test ending, Export...) stays on the other tabs. */
   body.dashboard-view.dash-tab-logs .dash-body { grid-template-columns: minmax(0, 1fr); }
   body.dashboard-view.dash-tab-logs .dash-controls { display: none; }
@@ -1487,6 +1493,7 @@
       <div class="dash-help" id="dashSandboxes" hidden>
         <section class="help-panel">
           <h2><span>Sandboxes · <b id="boxCount">0</b> running<span class="box-bad" id="boxBad"></span></span><span>from the track log · most recently active first</span></h2>
+          <div class="box-alert" id="boxAlert" hidden></div>
           <div class="help-grid-wrap"><table class="event-log box-table">
             <thead><tr><th>Player</th><th>Sandbox</th><th>State</th><th>Stage</th><th>Last script</th><th>Started</th><th>Last active</th><th>What setup reported</th></tr></thead>
             <tbody id="boxRows"></tbody>
@@ -1825,22 +1832,29 @@
     // Checks clicked as the clock ran out still count if they finish within the grace period.
     const cutoff = !all && final.frozenAt && final.frozenAt + LATE_GRACE_MS;
     const sorted = (cutoff ? entries.filter(e => Date.parse(e.t) <= cutoff) : entries.slice()).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
-    const sandboxLab = new Map(), setupFor = new Map();
+    const sandboxLab = new Map(), setupFor = new Map(), lastAction = new Map();
     // Instruqt's log can drop the setup script's "Setting up Stage N" line (and sometimes its last line too). Every
     // player runs the same challenges, so learn each challenge's stage from whoever's lines did come through, and
     // let "Executing action: setup for challenge X" alone place a player on that stage.
-    {
-      const lastSetup = new Map();
+    // Each sandbox's stage line is matched to the setup it started within 5 minutes of, and the stage most
+    // sandboxes agree on wins, so one sandbox with a dropped line can't mislabel a challenge.
+    if (!GAME.multi) {
+      const lastSetup = new Map(), votes = new Map();
       for (const e of sorted) {
         const mm = e.m || '';
         let q = mm.match(/^Executing action: setup for challenge: (\S+)/);
-        if (q) { lastSetup.set(e.p, q[1]); continue; }
+        if (q) { lastSetup.set(e.p, { c: q[1], t: Date.parse(e.t), used: false }); continue; }
         q = mm.match(/^setup-\S+: === (?:Setting up Stage (\d+)|Stage (\d+) setup complete)/);
-        if (q && lastSetup.has(e.p) && !challengeStage.has(lastSetup.get(e.p))) {
-          const st = GAME.stage(0, +(q[1] ?? q[2]));
-          if (st !== null && !GAME.multi) challengeStage.set(lastSetup.get(e.p), st);
-        }
+        const ls = lastSetup.get(e.p);
+        if (!q || !ls || ls.used || Date.parse(e.t) - ls.t > 5 * 60000) continue;
+        ls.used = true;
+        const st = GAME.stage(0, +(q[1] ?? q[2]));
+        if (st === null) continue;
+        const v = votes.get(ls.c) || new Map();
+        v.set(st, (v.get(st) || 0) + 1);
+        votes.set(ls.c, v);
       }
+      for (const [c, v] of votes) challengeStage.set(c, [...v].sort((a, b) => b[1] - a[1])[0][0]);
     }
     // A player's sandboxes are joined when their invites gave the same email: a second lab, or the same lab
     // started over because a sandbox broke. Flags captured in an earlier sandbox keep counting (decided
@@ -1872,9 +1886,15 @@
       else if (/^Terraform apply has been successful/.test(m)) box.state = 'up';
       else if (/^Running terraform destroy|^Terraform destroy succeeded/.test(m)) box.state = 'gone';
       if ((r = m.match(/^Executing action: (setup|check|solve|cleanup) for challenge/))) box.script = { action: r[1], status: 'running', t };
+      // Instruqt sometimes drops the "Executing action" line; the script's own start says which action it is.
+      // Without this, a failed check (which Instruqt reports as "script was aborted") was counted as a failed setup.
+      else if ((r = m.match(/^(?:Starting script: )?(setup|check|solve|cleanup)-\S+/)) && !(box.script?.status === 'running' && box.script.action === r[1]))
+        box.script = { action: r[1], status: 'running', t };
       else if ((r = m.match(/^All scripts completed for action: (\w+)/)) && box.script) box.script = { ...box.script, status: 'ok', t };
-      else if (/^script was aborted/.test(m) && box.script) box.script = { ...box.script, status: 'aborted', t };
+      // A setup that already finished isn't undone by a later abort (that's a check whose start lines were dropped).
+      else if (/^script was aborted/.test(m) && box.script && box.script.status !== 'ok') box.script = { ...box.script, status: 'aborted', t };
       else if ((r = m.match(/^(\w+) failed: (.*)$/)) && box.script) box.script = { ...box.script, status: 'failed', why: r[2], t };
+      if (/^setup-\S+: /.test(m)) box.lastSetup = { text: m.replace(/^setup-\S+: /, ''), t };
       if ((r = m.match(/^setup-\S+: (.*)$/)) && BOX_NOTE.test(r[1]) && !/setup complete ===$/.test(r[1])) {
         const text = r[1].trim();
         box.notes = box.notes.filter(n => n.text !== text);
@@ -1889,6 +1909,23 @@
       if (/^check-\S+: .*for the debrief:\s*$/.test(m)) {
         answering.set(e.p, { id: p.id, stage: p.checking ?? p.stage, t, lines: [] });
         continue;
+      }
+      {
+        const ca = m.match(/^Executing action: (setup|check|solve|cleanup) for challenge: (\S+)/);
+        if (ca) {
+        // Instruqt only cleans a challenge up once it's done with it, so a check followed straight by that challenge's
+        // cleanup passed, even when the log dropped the check's "Stage N complete!" line. (A skip runs solve, not check.)
+        const prev = lastAction.get(e.p), done = challengeStage.get(ca[2]);
+        lastAction.set(e.p, { action: ca[1], c: ca[2] });
+        if (ca[1] === 'cleanup') {
+          if (prev?.action === 'check' && prev.c === ca[2] && done !== undefined && done !== GAME.bonusStage && !(done in p.solved)) {
+            p.solved[done] = t;
+            noteAction(p, t, 'flag', `Captured ${GAME.label(done)}`);
+            captures.push({ id: p.id, what: GAME.stages[done], t });
+            events.push({ id: p.id, kind: 'flag', s: done, t, pressed: p.checkAt });
+          }
+        }
+        }
       }
       if ((r = m.match(/^Executing action: (setup|check|solve) for challenge: (\S+)/))) {
         const known = challengeStage.get(r[2]);
@@ -1928,7 +1965,8 @@
           if (s !== p.stage) { p.stageAt = t; noteAction(p, t, 'stage', `Started ${GAME.label(s)}`); }
           box.stage = s;
           p.stage = s;
-          if (setupFor.has(e.p)) challengeStage.set(setupFor.get(e.p), s);
+          // Only fills a gap: the up-front vote is sturdier than one sandbox, whose own "setup" line may have been dropped.
+          if (setupFor.has(e.p) && !challengeStage.has(setupFor.get(e.p))) challengeStage.set(setupFor.get(e.p), s);
         }
       } else if ((r = m.match(/^check-\S+: Stage (\d+) complete!/))) {
         const s = GAME.stage(sandboxLab.get(e.p) ?? 0, +r[1]);
@@ -2524,6 +2562,16 @@
     $('boxesBadge').hidden = !bad.length;
     $('boxesBadge').textContent = bad.length;
     $('boxBad').textContent = bad.length ? ` · ${bad.length} setup failed (the red badge)` : '';
+    // Each failed setup, with who, where, when, what it last said, and what to do about it.
+    $('boxAlert').hidden = !bad.length;
+    $('boxAlert').innerHTML = bad.length ? `<strong>Setup failed for ${bad.length === 1 ? 'this sandbox' : `these ${bad.length} sandboxes`}</strong>` +
+      `<p>Its lab may be missing pieces, so checks can fail for reasons that aren't the player's. Go over and ask them to press
+      <b>Restart</b> on the challenge; if setup fails again, restart the lab (flags they already have carry over).</p><ul>` +
+      bad.map(b => `<li><b>${b.p ? esc(displayName(b.p)) : 'Unknown player'}</b> · ${b.stage === null ? 'stage not known' : esc(GAME.label(b.stage))}` +
+        ` · ${b.script.status} at ${clock(b.script.t)}` +
+        (b.script.why ? `<br><span class="box-why">Instruqt said: ${esc(b.script.why)}</span>` : '') +
+        (b.lastSetup ? `<br><span class="box-why">Last thing setup printed (${clock(b.lastSetup.t)}): ${esc(b.lastSetup.text)}</span>` : '') +
+        ` <small class="mono">${esc(b.sandbox)}</small></li>`).join('') + '</ul>' : '';
     $('boxesBadge').title = `${bad.length} sandbox${bad.length === 1 ? '' : 'es'} whose setup script failed`;
     const boxTab = $('dashNav').querySelector('[data-tab=sandboxes]');
     boxTab.dataset.label = bad.length ? `Sandboxes · ${bad.length} setup failed` : 'Sandboxes';
