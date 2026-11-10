@@ -702,7 +702,13 @@
   .live-badge { position: relative; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: default;
     font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
     border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); }
-  .live-badge.live { color: var(--text); border-color: var(--lime); }
+  /* Live is a filled green badge with a pulsing dot, so it reads as live from across the room. */
+  .live-badge.live { color: #0D161C; background: #04BD13; border-color: #04BD13; box-shadow: 0 0 12px rgb(4 189 19 / .45); }
+  .live-badge.live .dot { background: #0D161C; box-shadow: none; animation: live-pulse 1.6s ease-in-out infinite; }
+  :root[data-mode="light"] .live-badge.live { color: #fff; background: #108000; border-color: #108000; box-shadow: 0 0 10px rgb(16 128 0 / .35); }
+  :root[data-mode="light"] .live-badge.live .dot { background: #fff; }
+  @keyframes live-pulse { 50% { opacity: .35; transform: scale(.75); } }
+  @media (prefers-reduced-motion: reduce) { .live-badge.live .dot { animation: none; } }
   .live-badge.error { color: var(--orange-text); border-color: var(--orange); }
   .live-badge .live-tip { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: max-content; max-width: 420px;
     padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--glass-solid); color: var(--text);
