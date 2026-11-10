@@ -943,6 +943,25 @@
   .event-log th { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 4px 8px 8px; }
   .event-log td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
   .event-log td.time { font: 13px var(--mono); white-space: nowrap; }
+  /* Logs tab: the raw lines, as they come in. */
+  .log-tools { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; }
+  .log-tools input { width: 220px; height: 30px; padding: 0 10px; font: 13px var(--mono); color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; }
+  .log-tools button { height: 30px; padding: 0 12px; line-height: 28px; font: 600 12px var(--mono); }
+  .log-tools button.on { border-color: var(--warn); color: var(--warn); }
+  .log-tools a { font: 12px var(--mono); color: var(--cyan); }
+  .log-conn { font: 12px var(--mono); color: var(--text-soft); margin: 0 0 8px; }
+  .log-conn .dot { margin-right: 6px; vertical-align: 1px; }
+  .log-table td { font: 12.5px/1.45 var(--mono); }
+  /* The Logs tab takes the whole width: the controls column (Views, Test ending, Export...) stays on the other tabs. */
+  body.dashboard-view.dash-tab-logs .dash-body { grid-template-columns: minmax(0, 1fr); }
+  body.dashboard-view.dash-tab-logs .dash-controls { display: none; }
+  .log-table td.log-m { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-soft); }
+  .log-table td.log-s { color: var(--muted); white-space: nowrap; }
+  .log-table tr.sys td { color: var(--cyan); }
+  .log-table tr.sys.error td { color: var(--orange-text); }
+  .log-table tr.fresh td { animation: log-fresh 1.2s ease-out; }
+  @keyframes log-fresh { from { background: rgb(98 38 251 / .25); } }
   .event-log td small { color: var(--muted); font-size: 12px; }
   .event-log td.time small { display: block; font-size: 11px; }
   .event-log .ev-who { font-weight: 600; }
@@ -1254,6 +1273,7 @@
       <button type="button" data-tab="events" title="Event log"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 5h10M7 10h10M7 15h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3.6" cy="5" r=".9" fill="currentColor"/><circle cx="3.6" cy="10" r=".9" fill="currentColor"/><circle cx="3.6" cy="15" r=".9" fill="currentColor"/></svg></span><span class="nav-label">Event log</span></button>
       <button type="button" data-tab="answers" title="Answers"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 9.2l1.8 1.8L13 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
       <button type="button" data-tab="sandboxes" title="Sandboxes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5l7 3.8v7.4l-7 3.8-7-3.8V6.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.3l7 3.8 7-3.8M10 10.1v7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
+      <button type="button" data-tab="logs" title="Instruqt logs, as they arrive"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8l2.5 2L6 12M10.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Logs</span></button>
     </nav>
     <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1363,6 +1383,24 @@
           <h2><span>Latest actions · <b id="activityCount">0</b></span><span>most recently active first</span></h2>
           <div class="activity" id="activityList"></div>
           <div class="act-hidden" id="activityHidden"></div>
+        </section>
+      </div>
+      <div class="dash-help" id="dashLogs" hidden>
+        <section class="help-panel">
+          <h2><span>Instruqt logs · <b id="logCount">0</b> lines</span>
+            <span class="log-tools">
+              <input type="search" id="logFilter" placeholder="Filter by player or text" aria-label="Filter the log lines">
+              <button type="button" id="logPause" title="Stop the list moving while you read it">Pause</button>
+              <a href="?view=dashboard&amp;tab=logs" target="_blank" rel="noopener" title="Open the logs in their own browser tab">Open in new tab</a>
+            </span></h2>
+          <div class="log-conn" id="logConn"></div>
+          <div class="help-grid-wrap"><table class="event-log log-table">
+            <thead><tr><th>Time</th><th>Player</th><th>Level</th><th>Line</th></tr></thead>
+            <tbody id="logRows"></tbody>
+          </table></div>
+          <p class="help-note">Newest first, the last 400 lines that match. These are the lines <code>instruqt track logs</code> sends
+            for this CTF's tracks (in a replay, the recorded ones as they play back); "Connection" rows are what the server said
+            about the stream itself.</p>
         </section>
       </div>
       <div class="dash-help" id="dashSandboxes" hidden>
@@ -1626,6 +1664,7 @@
   const channel = !BOOT && 'BroadcastChannel' in window ? new BroadcastChannel('ctf-leaderboard') : null;
 
   const entries = [];          // { t, p, s, m }, in arrival order
+  const connLog = [];          // what the server said about the log stream, newest last
   const seen = new Set();
   let people = store.get('ctf-people', {});   // participant id -> { first, last, company, email } from a CSV report
   let seenNames = store.get('ctf-seen', {});  // participant id -> { name, email } from `instruqt active-users`
@@ -2327,7 +2366,7 @@
     });
     prevRanks = new Map(top.map((p, i) => [p.id, i]));
     prevSolved = new Map(list.map(p => [p.id, p.flags + p.bonusCount]));
-    if (view === 'dashboard') { helpPlayers = visible; helpHidden = list.filter(p => p.hidden); renderHelp(); renderEvents(); renderAnswers(); renderUnnamed(); renderSandboxes(); }
+    if (view === 'dashboard') { helpPlayers = visible; helpHidden = list.filter(p => p.hidden); renderHelp(); renderEvents(); renderAnswers(); renderUnnamed(); renderSandboxes(); renderLogs(); }
   }
 
   // ---------- unnamed players alert (dashboard) ----------
@@ -2451,6 +2490,39 @@
     if (replay) return replay.countdown ? replay.countdown.start + replay.countdown.duration : null;
     return final.frozenAt || timer.endsAt || null;
   }
+  // ---------- Logs tab ----------
+  let logPaused = false, logShownKey = '', logNewest = null;
+  function renderLogs(force) {
+    if (view !== 'dashboard' || $('dashLogs').hidden || (logPaused && !force)) return;
+    const q = $('logFilter').value.trim().toLowerCase();
+    const people = new Map([...helpPlayers, ...helpHidden].map(p => [p.id, p]));
+    const who = id => { const p = people.get(id); return p ? displayName(p) : id; };
+    const rows = entries.map(e => ({ t: Date.parse(e.t), who: who(e.p), s: e.s || '', m: e.m || '' }))
+      .concat(connLog.map(c => ({ t: c.t, who: 'Connection', s: '', m: c.message, sys: c.state })));
+    const match = q ? rows.filter(r => `${r.who} ${r.s} ${r.m}`.toLowerCase().includes(q)) : rows;
+    match.sort((a, b) => b.t - a.t);
+    const shown = match.slice(0, 400);
+    const key = `${q}|${match.length}|${shown[0]?.t}|${people.size}`;
+    if (key === logShownKey && !force) return;
+    logShownKey = key;
+    const prevNewest = logNewest;
+    logNewest = shown[0]?.t ?? null;
+    $('logCount').textContent = q ? `${match.length} of ${rows.length}` : rows.length;
+    const [state, message] = lastStatus;
+    $('logConn').innerHTML = `<span class="dot ${esc(state)}"></span>${esc(message || 'Not connected')}`;
+    $('logRows').innerHTML = shown.map(r => `<tr class="${r.sys ? `sys ${esc(r.sys)}` : ''}${prevNewest && r.t > prevNewest ? ' fresh' : ''}">
+        <td class="time">${clockSec(r.t)}</td><td class="ev-who">${esc(r.who)}</td><td class="log-s">${esc(r.s)}</td>
+        <td class="log-m">${esc(r.m)}</td></tr>`).join('') ||
+      `<tr><td colspan="4" class="log-m">${q ? 'No lines match the filter.' : 'No log lines yet.'}</td></tr>`;
+  }
+  $('logFilter').addEventListener('input', () => renderLogs(true));
+  $('logPause').onclick = () => {
+    logPaused = !logPaused;
+    $('logPause').textContent = logPaused ? 'Resume' : 'Pause';
+    $('logPause').classList.toggle('on', logPaused);
+    if (!logPaused) renderLogs(true);
+  };
+
   function renderEvents() {
     if (view !== 'dashboard' || $('dashEvents').hidden) return;
     const { list, events } = build({ all: true });
@@ -2736,8 +2808,16 @@
     $('pillText').textContent = state === 'live' ? (replay ? 'Replay' : 'Live') : state === 'connecting' ? 'Connecting' : state === 'error' ? 'Problem' : 'Offline';
     $('dashLive').className = `live-badge ${state}`;
     $('dashLiveDot').className = `dot ${state}`;
-    $('dashLiveText').textContent = $('pillText').textContent;
-    $('dashLiveTip').textContent = message ? `${$('pillText').textContent}: ${message}` : $('pillText').textContent;
+    // The dashboard's badge is about the Instruqt log stream, so it says so.
+    const logsWord = replay ? 'Replay' : state === 'live' ? 'Logs live' : state === 'connecting' ? 'Logs connecting' : state === 'error' ? 'Logs: problem' : 'Logs offline';
+    $('dashLiveText').textContent = logsWord;
+    $('dashLiveTip').textContent = `${message ? `${logsWord}: ${message.replace(/[.\s]+$/, '')}` : logsWord}. Click to see the log lines.`;
+    const lastConn = connLog[connLog.length - 1];
+    if (message && (!lastConn || lastConn.message !== message || lastConn.state !== state)) {
+      connLog.push({ t: Date.now(), state, message });
+      if (connLog.length > 50) connLog.shift();
+      renderLogs();
+    }
   }
 
   function showAuth(problems) {
@@ -3634,20 +3714,25 @@
     $('dashPot').append($('pot'));
     $('dashControls').append(footer);
     const showTab = tab => {
-      if (!['overview', 'help', 'events', 'answers', 'sandboxes'].includes(tab)) tab = 'overview';
+      if (!['overview', 'help', 'events', 'answers', 'sandboxes', 'logs'].includes(tab)) tab = 'overview';
       $('dashPot').hidden = tab !== 'overview';
-      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
+      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes', 'logs']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
       $('dashHelp').hidden = tab !== 'help';
       $('dashEvents').hidden = tab !== 'events';
       $('dashAnswers').hidden = tab !== 'answers';
       $('dashSandboxes').hidden = tab !== 'sandboxes';
+      $('dashLogs').hidden = tab !== 'logs';
       $('dashNav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
       store.set('ctf-dash-tab', tab);
       renderHelp();
       renderEvents();
       renderAnswers(true);
       renderSandboxes(true);
+      renderLogs(true);
     };
+    // The connection badge opens the logs it is talking about.
+    $('dashLive').addEventListener('click', () => showTab('logs'));
+    $('dashLive').addEventListener('keydown', e => { if (e.key === 'Enter') showTab('logs'); });
     $('dashNav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };    showTab(new URLSearchParams(location.search).get('tab') || store.get('ctf-dash-tab', 'overview'));
   }
   new ResizeObserver(() => document.body.style.setProperty('--footer-h', footer.offsetHeight + 'px')).observe(footer);
