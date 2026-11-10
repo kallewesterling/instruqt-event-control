@@ -744,15 +744,17 @@
   .dash-collapse:hover { color: var(--text); background: var(--panel-2); }
   /* Hidden menu: a narrow rail keeps the five tabs, as letters, with their badges, and the button to bring it back. */
   .dash-nav button { gap: 10px; }
-  .dash-nav .nav-ico { display: none; }
+  /* Each tab has an icon, shown beside its name and, with the menu hidden, on its own in the rail. */
+  .dash-nav .nav-ico { display: grid; place-items: center; flex: none; width: 20px; height: 20px; }
+  .dash-nav .nav-ico svg { width: 18px; height: 18px; }
+  .dash-nav button.on .nav-ico { color: var(--accent-highlight); }
   .dash-nav .nav-label { flex: 1; }
   body.dash-collapsed .dash { grid-template-columns: 64px minmax(0, 1fr); }
   body.dash-collapsed .dash-side { padding: 20px 10px; align-items: center; }
   body.dash-collapsed .dash-side > :not(.dash-nav):not(.dash-collapse) { display: none !important; }
   body.dash-collapsed .dash-nav { width: 100%; }
   body.dash-collapsed .dash-nav button { position: relative; justify-content: center; padding: 0; height: 40px; }
-  body.dash-collapsed .dash-nav .nav-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
-    font: 700 14px var(--mono); }
+  body.dash-collapsed .dash-nav .nav-ico { width: 32px; height: 32px; border-radius: 8px; }
   body.dash-collapsed .dash-nav button.on .nav-ico { background: var(--accent); color: #fff; }
   body.dash-collapsed .nav-label { display: none; }
   body.dash-collapsed .dash-nav .help-badge { position: absolute; top: 0; right: 2px; padding: 2px 5px; font-size: 10px; }
@@ -1247,11 +1249,11 @@
       <small>Leaderboard dashboard</small>
     </div>
     <nav class="dash-nav" id="dashNav">
-      <button type="button" data-tab="overview" title="Overview"><span class="nav-ico" aria-hidden="true">O</span><span class="nav-label">Overview</span></button>
-      <button type="button" data-tab="help" title="Who needs help"><span class="nav-ico" aria-hidden="true">W</span><span class="nav-label">Who needs help</span> <span class="help-badge" id="helpBadge" hidden></span></button>
-      <button type="button" data-tab="events" title="Event log"><span class="nav-ico" aria-hidden="true">E</span><span class="nav-label">Event log</span></button>
-      <button type="button" data-tab="answers" title="Answers"><span class="nav-ico" aria-hidden="true">A</span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
-      <button type="button" data-tab="sandboxes" title="Sandboxes"><span class="nav-ico" aria-hidden="true">S</span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
+      <button type="button" data-tab="overview" title="Overview"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="3" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="11" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="11" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Overview</span></button>
+      <button type="button" data-tab="help" title="Who needs help"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5l2.9 2.9M15 5l-2.9 2.9M5 15l2.9-2.9M15 15l-2.9-2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Who needs help</span> <span class="help-badge" id="helpBadge" hidden></span></button>
+      <button type="button" data-tab="events" title="Event log"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 5h10M7 10h10M7 15h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3.6" cy="5" r=".9" fill="currentColor"/><circle cx="3.6" cy="10" r=".9" fill="currentColor"/><circle cx="3.6" cy="15" r=".9" fill="currentColor"/></svg></span><span class="nav-label">Event log</span></button>
+      <button type="button" data-tab="answers" title="Answers"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 9.2l1.8 1.8L13 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
+      <button type="button" data-tab="sandboxes" title="Sandboxes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5l7 3.8v7.4l-7 3.8-7-3.8V6.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.3l7 3.8 7-3.8M10 10.1v7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
     </nav>
     <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
