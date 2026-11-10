@@ -266,6 +266,24 @@
   .join[hidden] { display: none; }
   .join .qr { width: 118px; height: 118px; border-radius: 10px; overflow: hidden; background: #fff; flex: none; }
   .join .qr svg { display: block; width: 100%; height: 100%; }
+  .join .qr { cursor: zoom-in; }
+  /* Clicking the QR code blows it up to fill the screen, so the back of the room can scan it and read the link. */
+  .qr-zoom { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 4vh 4vw;
+    background: rgb(5 0 20 / .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: zoom-out; }
+  .qr-zoom[hidden] { display: none; }
+  .qr-zoom-card { display: grid; justify-items: center; gap: 2.2vh; padding: 4vh 5vw; border-radius: 28px; text-align: center;
+    background: var(--glass-solid); border: 1px solid var(--line); box-shadow: 0 30px 80px rgb(0 0 0 / .5);
+    animation: qr-zoom-in .28s cubic-bezier(.2, .9, .3, 1.2); }
+  .qr-zoom-label { font: 600 clamp(16px, 2.4vh, 28px)/1.2 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+  .qr-zoom.survey .qr-zoom-label { color: var(--lime); }
+  .qr-zoom-qr { width: min(62vh, 80vw); aspect-ratio: 1; background: #fff; border-radius: 20px; padding: 1.5vh; }
+  .qr-zoom-qr svg { display: block; width: 100%; height: 100%; }
+  .qr-zoom-url { font: 700 clamp(22px, 5.5vh, 64px)/1.15 var(--mono); color: var(--text); overflow-wrap: anywhere; max-width: 90vw; }
+  .qr-zoom-note { font-size: clamp(14px, 2.2vh, 24px); color: var(--muted); }
+  .qr-zoom-note:empty { display: none; }
+  .qr-zoom-hint { font: 12px var(--mono); color: var(--text-faint); }
+  @keyframes qr-zoom-in { from { transform: scale(.25); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .qr-zoom-card { animation: none; } }
   .join > * { transition: opacity .4s; }
   .join.fade > * { opacity: 0; }
   .join .label { font: 600 12px/1.35 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }
@@ -1039,7 +1057,7 @@
     <div class="latest" id="latest"></div>
   </div>
   <div class="join" id="join" title="Click to change this link">
-    <div class="qr" id="joinQr"></div>
+    <div class="qr" id="joinQr" title="Click to show it full screen" role="button" tabindex="0" aria-label="Show the QR code full screen"></div>
     <div class="join-text"><div class="label" id="joinLabel"></div><div class="url" id="joinUrl"></div><div class="hint" id="joinNote"></div></div>
     <div class="card-ctl" id="cardCtl">
       <span class="card-next" id="cardNext" hidden><span></span></span>
@@ -1357,6 +1375,15 @@
       </div>
       <div class="dash-controls" id="dashControls"></div>
     </div>
+  </div>
+</div>
+<div class="qr-zoom" id="qrZoom" hidden role="dialog" aria-modal="true" aria-label="QR code">
+  <div class="qr-zoom-card">
+    <div class="qr-zoom-label" id="qrZoomLabel"></div>
+    <div class="qr-zoom-qr" id="qrZoomQr"></div>
+    <div class="qr-zoom-url" id="qrZoomUrl"></div>
+    <div class="qr-zoom-note" id="qrZoomNote"></div>
+    <div class="qr-zoom-hint">Click anywhere or press Esc to close</div>
   </div>
 </div>
 <dialog id="ctfDialog">
@@ -3433,6 +3460,24 @@
     }
     updateCard(true);
   }
+  // ---------- QR code full screen ----------
+  function openQrZoom() {
+    const kind = shownCard && links[shownCard] ? shownCard : Object.keys(CARDS).find(k => links[k]);
+    if (!kind) return;
+    const link = links[kind];
+    $('qrZoom').classList.toggle('survey', kind === 'survey');
+    $('qrZoomLabel').textContent = CARDS[kind].label;
+    $('qrZoomNote').textContent = CARDS[kind].note;
+    $('qrZoomUrl').innerHTML = link.replace(/^https?:\/\//, '').replace(/\/$/, '').split(/(?<=\/)/).map(s => esc(s)).join('<wbr>');
+    try { $('qrZoomQr').innerHTML = qrCache.get(link) || qrSvg(link); } catch { return; }
+    $('qrZoom').hidden = false;
+  }
+  const closeQrZoom = () => { $('qrZoom').hidden = true; };
+  $('joinQr').addEventListener('click', e => { e.stopPropagation(); openQrZoom(); });
+  $('joinQr').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openQrZoom(); } });
+  $('qrZoom').onclick = closeQrZoom;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('qrZoom').hidden) closeQrZoom(); }, true);
+
   $('join').onclick = () => {
     if (replay || !canEdit) return;
     if (!shownCard) return editLinks();
