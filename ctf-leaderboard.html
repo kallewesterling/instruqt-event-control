@@ -1014,6 +1014,7 @@
   .log-conn .dot { margin-right: 6px; vertical-align: 1px; }
   .log-table td { font: 12.5px/1.45 var(--mono); }
   .box-bad { color: var(--bad); }
+  .box-miss { color: var(--warn); cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
   .box-alert { border: 1px solid var(--bad); border-left-width: 6px; border-radius: 10px; padding: 10px 14px; margin: 0 0 12px;
     background: color-mix(in srgb, var(--bad) 10%, transparent); font-size: 13px; }
   .box-alert[hidden] { display: none; }
@@ -1895,6 +1896,7 @@
       else if (/^script was aborted/.test(m) && box.script && box.script.status !== 'ok') box.script = { ...box.script, status: 'aborted', t };
       else if ((r = m.match(/^(\w+) failed: (.*)$/)) && box.script) box.script = { ...box.script, status: 'failed', why: r[2], t };
       if (/^setup-\S+: /.test(m)) box.lastSetup = { text: m.replace(/^setup-\S+: /, ''), t };
+      if ((r = m.match(/^check-\S+: FAIL: (.*)$/)) && box.script) box.script = { ...box.script, failMsg: r[1] };
       if ((r = m.match(/^setup-\S+: (.*)$/)) && BOX_NOTE.test(r[1]) && !/setup complete ===$/.test(r[1])) {
         const text = r[1].trim();
         box.notes = box.notes.filter(n => n.text !== text);
@@ -1911,20 +1913,40 @@
         continue;
       }
       {
+        // Instruqt's log drops lines: a check's "Stage N complete!", and sometimes even the cleanup or "Executing
+        // action" lines around it. A check that didn't fail, followed by its challenge's cleanup or by the setup of
+        // another challenge, passed: Instruqt only moves a player on once the check is done. A skip runs solve, not
+        // check, and a failed check prints FAIL or is aborted, so neither is counted.
         const ca = m.match(/^Executing action: (setup|check|solve|cleanup) for challenge: (\S+)/);
-        if (ca) {
-        // Instruqt only cleans a challenge up once it's done with it, so a check followed straight by that challenge's
-        // cleanup passed, even when the log dropped the check's "Stage N complete!" line. (A skip runs solve, not check.)
-        const prev = lastAction.get(e.p), done = challengeStage.get(ca[2]);
-        lastAction.set(e.p, { action: ca[1], c: ca[2] });
-        if (ca[1] === 'cleanup') {
-          if (prev?.action === 'check' && prev.c === ca[2] && done !== undefined && done !== GAME.bonusStage && !(done in p.solved)) {
+        const started = !ca && m.match(/^Starting script: (setup|check|solve|cleanup)-/);
+        const prev = lastAction.get(e.p);
+        if (/^check-\S+: FAIL: |^script was aborted/.test(m) && prev?.action === 'check') prev.failed = true;
+        // A failed check is aborted, so "All scripts completed for action: check" means a pass, even when
+        // every other line of that check was dropped.
+        if (/^All scripts completed for action: check/.test(m)) {
+          const c = prev?.c ?? setupFor.get(e.p), done = c && challengeStage.get(c);
+          if (done !== undefined && done !== GAME.bonusStage && !(done in p.solved)) {
             p.solved[done] = t;
             noteAction(p, t, 'flag', `Captured ${GAME.label(done)}`);
             captures.push({ id: p.id, what: GAME.stages[done], t });
             events.push({ id: p.id, kind: 'flag', s: done, t, pressed: p.checkAt });
           }
+          if (c) lastAction.set(e.p, { action: 'check', c, failed: false });
         }
+        if (ca || started) {
+          const action = (ca || started)[1], c = ca ? ca[2] : prev?.c ?? setupFor.get(e.p);
+          const same = prev && prev.action === action && prev.c === c && !ca && !prev.failed;  // the script start after its "Executing" line
+          if (!same) {
+            const moved = action === 'cleanup' ? c === prev?.c : action === 'setup' && c && c !== prev?.c;
+            const done = prev && challengeStage.get(prev.c);
+            if (prev?.action === 'check' && !prev.failed && moved && done !== undefined && done !== GAME.bonusStage && !(done in p.solved)) {
+              p.solved[done] = t;
+              noteAction(p, t, 'flag', `Captured ${GAME.label(done)}`);
+              captures.push({ id: p.id, what: GAME.stages[done], t });
+              events.push({ id: p.id, kind: 'flag', s: done, t, pressed: p.checkAt });
+            }
+            lastAction.set(e.p, { action, c, failed: false });
+          }
         }
       }
       if ((r = m.match(/^Executing action: (setup|check|solve) for challenge: (\S+)/))) {
@@ -2580,15 +2602,18 @@
     const STATE = { up: 'Running', booting: 'Booting', gone: 'Stopped' };
     $('boxRows').innerHTML = shown.map(b => {
       const sc = b.script;
-      const scText = !sc ? '–' : `${sc.action} · ${sc.status === 'ok' ? 'done' : sc.status}`;
-      const scBad = sc && (sc.status === 'failed' || sc.status === 'aborted');
+      // A check that doesn't pass ends with Instruqt's "script was aborted": normal play, not a broken sandbox.
+      const checkMiss = sc && sc.action === 'check' && (sc.status === 'failed' || sc.status === 'aborted');
+      const scText = !sc ? '–' : checkMiss ? "check · didn't pass" : `${sc.action} · ${sc.status === 'ok' ? 'done' : sc.status}`;
+      const scBad = sc && !checkMiss && (sc.status === 'failed' || sc.status === 'aborted');
+      const scTip = checkMiss ? (sc.failMsg ? `Why it didn't pass: ${sc.failMsg}` : "The check didn't pass (no reason in the log)") : sc?.why || '';
       const notes = b.notes.length ? `<ul class="box-notes">${b.notes.map(n => `<li class="${n.warn ? 'warn' : ''}" title="${clock(n.t)}">${esc(n.text)}</li>`).join('')}</ul>` : '';
       return `<tr class="${b.p?.hidden ? 'hidden-row' : ''}${b.state === 'gone' ? ' gone' : ''}">
         <td>${b.p ? esc(displayName(b.p)) : '?'}${b.p?.hidden ? ' <small>(hidden)</small>' : ''}</td>
         <td class="mono" title="Participant ID">${esc(b.sandbox)}</td>
         <td><span class="box-state ${b.state}">${STATE[b.state]}</span></td>
         <td>${b.stage === null ? '–' : esc(GAME.label(b.stage))}</td>
-        <td class="mono${scBad ? ' box-bad' : ''}" title="${esc(sc?.why || '')}">${esc(scText)}${sc ? ` · ${clock(sc.t)}` : ''}</td>
+        <td class="mono${scBad ? ' box-bad' : checkMiss ? ' box-miss' : ''}" title="${esc(scTip)}">${esc(scText)}${sc ? ` · ${clock(sc.t)}` : ''}</td>
         <td class="mono">${clock(b.start)}</td>
         <td class="mono">${ago(b.last)}</td>
         <td>${notes}</td></tr>`;
