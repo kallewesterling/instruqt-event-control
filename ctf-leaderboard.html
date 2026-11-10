@@ -1013,6 +1013,7 @@
   .log-conn { font: 12px var(--mono); color: var(--text-soft); margin: 0 0 8px; }
   .log-conn .dot { margin-right: 6px; vertical-align: 1px; }
   .log-table td { font: 12.5px/1.45 var(--mono); }
+  .box-bad { color: var(--bad); }
   /* The Logs tab takes the whole width: the controls column (Views, Test ending, Export...) stays on the other tabs. */
   body.dashboard-view.dash-tab-logs .dash-body { grid-template-columns: minmax(0, 1fr); }
   body.dashboard-view.dash-tab-logs .dash-controls { display: none; }
@@ -1485,7 +1486,7 @@
       </div>
       <div class="dash-help" id="dashSandboxes" hidden>
         <section class="help-panel">
-          <h2><span>Sandboxes · <b id="boxCount">0</b> running</span><span>from the track log · most recently active first</span></h2>
+          <h2><span>Sandboxes · <b id="boxCount">0</b> running<span class="box-bad" id="boxBad"></span></span><span>from the track log · most recently active first</span></h2>
           <div class="help-grid-wrap"><table class="event-log box-table">
             <thead><tr><th>Player</th><th>Sandbox</th><th>State</th><th>Stage</th><th>Last script</th><th>Started</th><th>Last active</th><th>What setup reported</th></tr></thead>
             <tbody id="boxRows"></tbody>
@@ -1825,6 +1826,22 @@
     const cutoff = !all && final.frozenAt && final.frozenAt + LATE_GRACE_MS;
     const sorted = (cutoff ? entries.filter(e => Date.parse(e.t) <= cutoff) : entries.slice()).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
     const sandboxLab = new Map(), setupFor = new Map();
+    // Instruqt's log can drop the setup script's "Setting up Stage N" line (and sometimes its last line too). Every
+    // player runs the same challenges, so learn each challenge's stage from whoever's lines did come through, and
+    // let "Executing action: setup for challenge X" alone place a player on that stage.
+    {
+      const lastSetup = new Map();
+      for (const e of sorted) {
+        const mm = e.m || '';
+        let q = mm.match(/^Executing action: setup for challenge: (\S+)/);
+        if (q) { lastSetup.set(e.p, q[1]); continue; }
+        q = mm.match(/^setup-\S+: === (?:Setting up Stage (\d+)|Stage (\d+) setup complete)/);
+        if (q && lastSetup.has(e.p) && !challengeStage.has(lastSetup.get(e.p))) {
+          const st = GAME.stage(0, +(q[1] ?? q[2]));
+          if (st !== null && !GAME.multi) challengeStage.set(lastSetup.get(e.p), st);
+        }
+      }
+    }
     // A player's sandboxes are joined when their invites gave the same email: a second lab, or the same lab
     // started over because a sandbox broke. Flags captured in an earlier sandbox keep counting (decided
     // 2026-11-10, a dry run). Players with no email (anonymous, no form) stay one row per sandbox.
@@ -1876,7 +1893,13 @@
       if ((r = m.match(/^Executing action: (setup|check|solve) for challenge: (\S+)/))) {
         const known = challengeStage.get(r[2]);
         if (known !== undefined && !sandboxLab.has(e.p)) sandboxLab.set(e.p, GAME.labOf[known]);
-        if (r[1] === 'setup') setupFor.set(e.p, r[2]);
+        if (r[1] === 'setup') {
+          setupFor.set(e.p, r[2]);
+          if (known !== undefined && known !== p.stage && !(known in p.solved)) {
+            p.stageAt = t; noteAction(p, t, 'stage', `Started ${GAME.label(known)}`);
+            p.stage = known; box.stage = known;
+          }
+        }
         else if (r[1] === 'solve') {
           // A skip runs the solve script and moves on without a check, so the stage earns nothing.
           const s = known ?? p.stage;
@@ -1895,7 +1918,9 @@
       } else if (/^Starting script: check-/.test(m)) {
         // Instruqt sometimes leaves out "Executing action: check", but the check script always starts.
         p.checkAt = t;
-      } else if ((r = m.match(/^setup-\S+: === Setting up Stage (\d+)(?::\s*([^=]*?))?\s*(?:===.*)?$/))) {
+      } else if ((r = m.match(/^setup-\S+: === Setting up Stage (\d+)(?::\s*([^=]*?))?\s*(?:===.*)?$/)) ||
+                 // Instruqt's log sometimes drops a script's first line, "Setting up Stage N", so the setup's last line starts the stage too.
+                 (r = m.match(/^setup-\S+: === Stage (\d+) setup complete ===$/))) {
         const lab = GAME.labFor(+r[1], r[2] || '', sandboxLab.get(e.p));
         if (lab !== null) sandboxLab.set(e.p, lab);
         const s = GAME.stage(lab ?? 0, +r[1]);
@@ -2498,6 +2523,11 @@
     $('boxCount').textContent = running.length;
     $('boxesBadge').hidden = !bad.length;
     $('boxesBadge').textContent = bad.length;
+    $('boxBad').textContent = bad.length ? ` · ${bad.length} setup failed (the red badge)` : '';
+    $('boxesBadge').title = `${bad.length} sandbox${bad.length === 1 ? '' : 'es'} whose setup script failed`;
+    const boxTab = $('dashNav').querySelector('[data-tab=sandboxes]');
+    boxTab.dataset.label = bad.length ? `Sandboxes · ${bad.length} setup failed` : 'Sandboxes';
+    if (boxTab.hasAttribute('title')) boxTab.title = boxTab.dataset.label;
     if ($('dashSandboxes').hidden) return;
     const STATE = { up: 'Running', booting: 'Booting', gone: 'Stopped' };
     $('boxRows').innerHTML = shown.map(b => {
