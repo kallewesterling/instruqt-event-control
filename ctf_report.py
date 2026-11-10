@@ -246,7 +246,9 @@ def analyse(entries, names=None, merges=None, cutoff=None, include_hidden=False,
     entries = dedupe(entries)
     challenge_stage, sandbox_lab = lab_names(entries, g)
     multi = len(g.labs) > 1
-    joins = email_joins(entries, names, merges) if multi else {}
+    # The same email joins sandboxes into one player, also on a one-lab game: a restarted lab keeps its earlier
+    # flags (decided 2026-11-10). A skip of an already-captured stage is a fast-forward, not a skip.
+    joins = email_joins(entries, names, merges)
 
     players, actions = {}, {}
 
@@ -297,7 +299,7 @@ def analyse(entries, names=None, merges=None, cutoff=None, include_hidden=False,
         elif a["kind"] == "check":
             fail = next((l[6:] for l in out if l.startswith("FAIL: ")), None)
             done = next((re.match(r"Stage (\d) complete!\s*(.*)", l) for l in out if re.match(r"Stage \d complete!", l)), None)
-            bonus = next((re.match(r"Bonus challenges completed: (\d)/5", l) for l in out if l.startswith("Bonus challenges completed")), None)
+            bonus = next((re.match(r"Bonus challenges completed: (\d+)/(\d+)", l) for l in out if l.startswith("Bonus challenges completed")), None)
             if done:
                 s = stage_of(sandbox, int(done.group(1)))
             attempt = {"t": t, "sandbox": sandbox, "stage": s, "late": late, "message": ""}
@@ -314,13 +316,13 @@ def analyse(entries, names=None, merges=None, cutoff=None, include_hidden=False,
             elif bonus:
                 items = {}
                 for l in out:
-                    if m := re.match(r"Bonus ([A-E])( \([^)]*\))?: (.*)$", l):
+                    if m := re.match(r"Bonus ([A-Z])( \([^)]*\))?: (.*)$", l):
                         items[m.group(1)] = bonus_item(m.group(1), m.group(2), m.group(3))
                 if not late:
                     p["bonus_by_sandbox"][sandbox] = items
                 summary = ", ".join(f"{k} {'✓' if it['ok'] else '½' if it['part'] else '✗'} {it['detail']}" for k, it in sorted(items.items()))
-                attempt.update(result="bonus", message=f"{bonus.group(1)}/5 bonus challenges: {summary}", items=items)
-                event(p, t, "bonus", f"Checked {g.bonus_label}: {bonus.group(1)}/5 completed" + (" after time was up" if late else ""),
+                attempt.update(result="bonus", message=f"{bonus.group(1)}/{bonus.group(2)} bonus challenges: {summary}", items=items)
+                event(p, t, "bonus", f"Checked {g.bonus_label}: {bonus.group(1)}/{bonus.group(2)} completed" + (" after time was up" if late else ""),
                       g.bonus_stage, summary)
             elif fail is not None or how == "aborted":
                 attempt.update(result="fail", message=fail or "The check failed without a message")

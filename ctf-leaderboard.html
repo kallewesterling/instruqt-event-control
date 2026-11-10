@@ -106,7 +106,11 @@
   .join .hint:empty { display: none; }
   .join { position: relative; }
   /* Tucked under the card's bottom edge: inside, every corner is taken by text on one of the two cards. */
-  .join > .card-ctl { position: absolute; right: 6px; top: calc(100% + 3px); display: flex; gap: 2px; opacity: .3; transition: opacity .2s; }
+  .join > .card-ctl { position: absolute; right: 6px; top: calc(100% + 3px); display: flex; align-items: center; gap: 2px; opacity: .3; transition: opacity .2s; }
+  .card-next { width: 64px; height: 4px; margin-right: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .card-next > span { display: block; height: 100%; background: var(--muted); transform-origin: left; }
+  .card-next[hidden] { display: none; }
+  @keyframes card-next { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   .join:hover > .card-ctl, .join > .card-ctl:focus-within, .join.held > .card-ctl { opacity: .85; }
   .join.fade > .card-ctl { opacity: .3; }
   .card-ctl button {
@@ -453,11 +457,11 @@
   /* Sticks to the bottom of the window (above the menu) so a long board scrolls behind it. */
   .team {
     position: sticky; bottom: var(--footer-h, 0px); z-index: 3;
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 44px; padding: 14px 24px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 24px 14px;
     border-top: 1px solid var(--line); background: rgb(20 0 61 / .7);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   }
-  .team-label { font: 600 13px/1.5 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); text-align: right; }
+  .team-label { font: 600 13px/1.5 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); text-align: center; }
   .team ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 40px; margin: 0; padding: 0; list-style: none; }
   .team li { display: flex; align-items: center; gap: 16px; font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--text); }
   .team li span { display: flex; flex-direction: column; }
@@ -598,6 +602,15 @@
   .auth-alert code { font: 600 13px var(--mono); color: #fff; background: rgb(0 0 0 / .3); padding: 2px 6px; border-radius: 6px; }
   .auth-alert .auth-said { grid-column: 2; font: 12px var(--mono); color: rgb(241 236 254 / .55); overflow-wrap: anywhere; }
   .auth-alert button { grid-row: 1 / span 2; grid-column: 3; }
+  .auth-alert.names-alert { border-color: var(--orange); background: rgb(254 91 60 / .12); }
+  .auth-alert.unnamed-alert { border-color: #e0c400; background: rgb(224 196 0 / .10); }
+  .auth-alert.unnamed-alert .auth-icon { color: #e0c400; }
+  .unnamed-list { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .unnamed-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px 3px 10px; font-size: 13px; }
+  .unnamed-item small { color: var(--muted); font: 11px var(--mono); }
+  .unnamed-item button, .unnamed-alert .dismiss { font: 12px var(--mono); background: none; border: 1px solid var(--line); color: inherit; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .unnamed-item button:hover, .unnamed-alert .dismiss:hover { border-color: currentColor; }
+  .auth-alert.names-alert .auth-icon { color: var(--orange); }
   .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
   .runs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
     padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgb(255 255 255 / .03); }
@@ -613,6 +626,68 @@
   }
   .dash-nav button.on { background: var(--panel-2); color: var(--text); border-color: var(--line); }
   .help-badge { font: 600 12px/1 var(--mono); background: var(--red); color: #fff; border-radius: 999px; padding: 4px 7px; }
+  .activity { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+  .act-player { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: rgb(255 255 255 / .03); min-width: 0; }
+  .act-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .act-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .act-name small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .act-head button, .act-hidden button { font: 12px var(--mono); background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .act-head button:hover, .act-hidden button:hover { color: inherit; border-color: currentColor; }
+  .act-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .act-list li { display: flex; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line); }
+  .act-list li:first-child { border-top: 0; }
+  .act-list .t { font: 12px var(--mono); color: var(--muted); flex: none; min-width: 44px; white-space: nowrap; }
+  .act-list .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* act- prefix: the page already styles .stage, .flag and friends elsewhere, and a bare class name picks that up. */
+  .act-list li.act-flag .w { color: #3ddc84; }
+  .act-list li.act-fail .w { color: #ff8a65; }
+  .act-list li.act-skip .w { color: #ff6ec7; }
+  .act-list li.act-bonus .w { color: #e0c400; }
+  .act-hidden { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .help-grid td.hteam[data-rename] { cursor: pointer; }
+  .box-table td { font-size: 13px; }
+  .box-table td.mono { font: 12px var(--mono); white-space: nowrap; }
+  .box-table tr.hidden-row td { opacity: .5; }
+  .box-table tr.gone td { opacity: .55; }
+  .box-state { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .box-state.up { color: #3ddc84; border-color: #3ddc84; }
+  .box-state.booting { color: #e0c400; border-color: #e0c400; }
+  .box-state.gone { color: var(--muted); }
+  .box-bad { color: #ff6b6b; font-weight: 600; }
+  .box-notes { margin: 0; padding-left: 16px; color: rgb(241 236 254 / .8); }
+  .box-notes li.warn { color: #ffb4a2; }
+  .ans-group { margin: 0 0 18px; }
+  .ans-group h3 { margin: 0 0 8px; font: 600 13px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ans-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+  .ans-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: rgb(255 255 255 / .03); min-width: 0; }
+  .ans-who { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .ans-who small { font: 12px var(--mono); color: var(--muted); font-weight: 400; }
+  .ans-text { font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #dashAnswers.big .ans-list { grid-template-columns: 1fr; }
+  #dashAnswers.big .ans-text { font-size: 26px; line-height: 1.45; }
+  #dashAnswers.big .ans-who { font-size: 20px; }
+  .ans-tools { display: flex; gap: 8px; }
+  .ans-tools button { font: 12px var(--mono); background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 3px 10px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .ans-tools button:hover { color: inherit; border-color: currentColor; }
+  .event-log { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .event-log th { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 4px 8px 8px; }
+  .event-log td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  .event-log td.time { font: 13px var(--mono); white-space: nowrap; }
+  .event-log td small { color: var(--muted); font-size: 12px; }
+  .event-log td.time small { display: block; font-size: 11px; }
+  .event-log .ev-who { font-weight: 600; }
+  .event-log .ev-tag { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .event-log .ontime .ev-tag { color: var(--lime); }
+  .event-log .grace .ev-tag { color: var(--yellow); }
+  .event-log .late { opacity: .7; }
+  .event-log .late .ev-tag { color: var(--red); }
+  .event-log tr.ev-line td {
+    padding: 6px 8px; border-top: 2px solid var(--c); color: var(--c);
+    font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  }
+  .event-log tr.ev-line.end { --c: var(--red); }
+  .event-log tr.ev-line.grace-end { --c: var(--yellow); }
+  .event-log tbody:empty::before { content: "No flags captured yet."; display: block; padding: 8px; color: var(--muted); }
 
   /* Who needs help: yellow is "keep an eye", orange "struggling", red "go now", pink a skip. */
   .dash-help {
@@ -739,6 +814,7 @@
     <div class="qr" id="joinQr"></div>
     <div class="join-text"><div class="label" id="joinLabel"></div><div class="url" id="joinUrl"></div><div class="hint" id="joinNote"></div></div>
     <div class="card-ctl" id="cardCtl">
+      <span class="card-next" id="cardNext" hidden><span></span></span>
       <button data-step="-1" title="Previous code (holds it)" aria-label="Previous code">‹</button>
       <button id="cardPause"></button>
       <button data-step="1" title="Next code (holds it)" aria-label="Next code">›</button>
@@ -808,7 +884,7 @@
 </main>
 </div>
 <p class="note">Ranked by flags captured, then bonus points<span id="rankNote"></span>, then least time from start to last capture.
-  Bonus points: A 1 (+1 for the smallest image) · B 1 per correct answer · C, D and E 1 each.</p>
+  Bonus points: A 1 (+1 for the smallest image) · B 1 per correct answer · every other challenge 1 each.</p>
 <section class="team" aria-label="Lanternfish team here today">
   <span class="team-label" id="teamLabel">Lanternfish team<br>here today</span>
   <ul id="teamList"></ul>
@@ -902,6 +978,9 @@
     <nav class="dash-nav" id="dashNav">
       <button type="button" data-tab="overview">Overview</button>
       <button type="button" data-tab="help">Who needs help <span class="help-badge" id="helpBadge" hidden></span></button>
+      <button type="button" data-tab="events">Event log</button>
+      <button type="button" data-tab="answers">Answers <span class="help-badge" id="answersBadge" hidden></span></button>
+      <button type="button" data-tab="sandboxes">Sandboxes <span class="help-badge" id="boxesBadge" hidden></span></button>
     </nav>
   </aside>
   <div class="dash-main">
@@ -918,6 +997,21 @@
       <p>Run <code>instruqt auth login</code> in a terminal on this computer. The board reconnects on its own within about 15 seconds, and nothing that was already recorded is lost.</p>
       <div class="auth-said" id="authSaid"></div>
       <button type="button" id="authCopy">Copy command</button>
+    </div>
+    <div class="auth-alert unnamed-alert" id="unnamedAlert" role="status" hidden>
+      <span class="auth-icon">?</span>
+      <strong id="unnamedTitle">Players without a name on the board</strong>
+      <p>These show as "Player N": no Instruqt account name and no invite form found for them yet. Usually a test run, or someone who
+        skipped the form. Hide the ones that shouldn't be on the board, rename the rest, or wait: a name from the invite form replaces it on its own.</p>
+      <div class="unnamed-list" id="unnamedList"></div>
+      <button type="button" class="dismiss" id="unnamedDismiss" title="Hide this alert until another unnamed player turns up">Dismiss</button>
+    </div>
+    <div class="auth-alert names-alert" id="namesAlert" role="alert" hidden>
+      <span class="auth-icon">⚠</span>
+      <strong>Names from the invite form aren't coming through</strong>
+      <p>Players who didn't sign in to Instruqt show as "Player N", and their sandboxes aren't joined by email. Check the key with <code id="namesCmd">python3 instruqt_api.py names &lt;invite&gt;</code>. Meanwhile, log in to Instruqt in a browser, export the invite's sign-ups (Share → Invites → the invite → … → Download CSV report) and load the CSV here with <b>Load file</b>. This clears on its own once the API answers again.</p>
+      <div class="auth-said" id="namesSaid"></div>
+      <button type="button" id="namesCopy">Copy command</button>
     </div>
     <div class="dash-kpis">
       <div class="kpi" id="kpiPot"><div class="kpi-top"><span class="kpi-icon">◆</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
@@ -953,6 +1047,48 @@
         <section class="help-panel">
           <h2><span>Where the room is struggling</span><span>failed checks and skips per stage</span></h2>
           <div class="help-bars" id="helpBars"></div>
+        </section>
+        <section class="help-panel">
+          <h2><span>Latest actions · <b id="activityCount">0</b></span><span>most recently active first</span></h2>
+          <div class="activity" id="activityList"></div>
+          <div class="act-hidden" id="activityHidden"></div>
+        </section>
+      </div>
+      <div class="dash-help" id="dashSandboxes" hidden>
+        <section class="help-panel">
+          <h2><span>Sandboxes · <b id="boxCount">0</b> running</span><span>from the track log · most recently active first</span></h2>
+          <div class="help-grid-wrap"><table class="event-log box-table">
+            <thead><tr><th>Player</th><th>Sandbox</th><th>State</th><th>Stage</th><th>Last script</th><th>Started</th><th>Last active</th><th>What setup reported</th></tr></thead>
+            <tbody id="boxRows"></tbody>
+          </table></div>
+          <p class="help-note">Everything here comes from what Instruqt logs and what the setup scripts print, so it shows what a
+            sandbox <em>reported</em>, not a live look inside it. "Booting" is Terraform creating the VM; "Stopped" means
+            Instruqt destroyed it. A failed or aborted script is red: that team's stage may not be set up right. To look inside a
+            sandbox, open the invite's dashboard in Instruqt. Hidden players are listed too, greyed out.</p>
+        </section>
+      </div>
+      <div class="dash-help" id="dashAnswers" hidden>
+        <section class="help-panel">
+          <h2><span>Teams' own words · <b id="answerCount">0</b></span>
+            <span class="ans-tools"><button type="button" id="answersBig">Larger text</button>
+            <button type="button" id="answersCopy">Copy all</button></span></h2>
+          <div id="answerGroups"></div>
+          <p class="help-note">The explanations teams write in the lab, collected for the debrief: anything a check prints under a
+            line ending "for the debrief:". Grouped by stage, newest first. A team that passes a stage again shows its
+            latest answer. Hidden players are left out.</p>
+        </section>
+      </div>
+      <div class="dash-help" id="dashEvents" hidden>
+        <section class="help-panel">
+          <h2><span>Flags and bonus checks · <b id="eventCount">0</b></span><span id="eventEnd"></span></h2>
+          <div class="help-grid-wrap"><table class="event-log">
+            <thead><tr><th>Came in</th><th>Check pressed</th><th>Who</th><th>What</th><th>Counts?</th></tr></thead>
+            <tbody id="eventRows"></tbody>
+          </table></div>
+          <p class="help-note">Newest first. "Came in" is when the check passed; "Check pressed" is when the team clicked
+            Check, which is the fairer time to judge a last-second submission by. A check that passes up to
+            <span id="eventGrace"></span> after the countdown ends still counts on the board. Anything later is listed
+            here but not scored.</p>
         </section>
       </div>
       <div class="dash-controls" id="dashControls"></div>
@@ -997,6 +1133,7 @@
       <label>Gold from <input name="potGold" type="number" min="0" step="1"></label>
       <label>Silver from <input name="potSilver" type="number" min="0" step="1"></label>
       <label title="Earn and spend: what each flag captured pays into the pot. 0 keeps the pot spend-only">Each flag adds <input name="potFlagValue" type="number" min="0" step="1"></label>
+      <label title="Earn and spend: what each bonus challenge a player completes pays into the pot, once per challenge">Each bonus challenge adds <input name="potBonusValue" type="number" min="0" step="1"></label>
       <label title="Earn and spend: what the pot starts at when flags pay in">Start when flags pay in <input name="potEarnStart" type="number" min="0" step="1"></label>
       <label title="What the board shows next to each card code. Empty means the standard codes, unnamed. ctf.py cards --from reads them from the workshop's hints folder">Cards, one per line: code and name
         <textarea name="cards" rows="5" placeholder="A9 The quiet one"></textarea></label>
@@ -1098,7 +1235,7 @@
   const BOOT = window.CTF_BOOT;
   const CLIENT = Math.random().toString(36).slice(2);
   const settings = BOOT ? { ...BOOT.settings } : null;
-  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab']);
+  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab', 'ctf-unnamed-dismissed']);
   let saving = Promise.resolve();
   const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const store = {
@@ -1174,18 +1311,40 @@
   }
 
   // ---------- turn log lines into progress ----------
-  function build() {
+  // `all` reads past the buzzer too, for the event log, which has to show what came in late.
+  function build({ all = false } = {}) {
     const players = new Map();
     const challengeStage = new Map(); // Instruqt challenge id -> stage number
     const captures = [];
+    const events = []; // every flag and every bonus check, with when its check was pressed
+    // Teams' written answers: a check prints a line ending "for the debrief:", then the text indented by
+    // four spaces, one log line per line of text. Any other line from that sandbox ends the answer. The lines
+    // are joined into one paragraph: they're wrapped prose, not a layout.
+    const answers = [], answering = new Map();
+    // Per sandbox, from Instruqt's own lines and what setup scripts print, for the Sandboxes tab.
+    const boxes = new Map();
+    const boxOf = (sandbox, id, t) => {
+      let b = boxes.get(sandbox);
+      if (!b) boxes.set(sandbox, b = { sandbox, id, start: t, last: t, state: 'up', stage: null, script: null, notes: [] });
+      b.id = id; b.last = t;
+      return b;
+    };
+    const BOX_NOTE = /WARNING|ERROR|fail|Using the grype|Bonus F|Skipping|Installing|ready|not available/i;
+    const endAnswer = sandbox => {
+      const a = answering.get(sandbox);
+      answering.delete(sandbox);
+      if (a && a.lines.length) answers.push({ id: a.id, stage: a.stage, t: a.t, text: a.lines.join(' ').replace(/\s+/g, ' ').trim() });
+    };
     // Once time is up, the board shows the game as it stood at the buzzer; later lines are kept but ignored.
     // Checks clicked as the clock ran out still count if they finish within the grace period.
-    const cutoff = final.frozenAt && final.frozenAt + LATE_GRACE_MS;
+    const cutoff = !all && final.frozenAt && final.frozenAt + LATE_GRACE_MS;
     const sorted = (cutoff ? entries.filter(e => Date.parse(e.t) <= cutoff) : entries.slice()).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
     const sandboxLab = new Map(), setupFor = new Map();
-    // With several labs, a player's sandboxes are joined when their invites gave the same email.
+    // A player's sandboxes are joined when their invites gave the same email: a second lab, or the same lab
+    // started over because a sandbox broke. Flags captured in an earlier sandbox keep counting (decided
+    // 2026-11-10, a dry run). Players with no email (anonymous, no form) stay one row per sandbox.
     const joins = {};
-    if (GAME.multi) {
+    {
       const owner = new Map(), ids = new Set(sorted.map(e => merges[e.p] || e.p));
       for (const id of ids) {
         const email = (personInfo(id).email || '').toLowerCase();
@@ -1199,12 +1358,36 @@
       const t = Date.parse(e.t);
       const id = joins[merges[e.p] || e.p] || merges[e.p] || e.p;
       let p = players.get(id);
-      if (!p) players.set(id, p = { id, start: t, last: t, stage: null, stageAt: t, checkAt: null, checking: null, solved: {}, skipped: {}, checks: {}, fails: {}, bonus: null, bonusBySandbox: {}, pending: {} });
+      if (!p) players.set(id, p = { id, start: t, last: t, stage: null, stageAt: t, checkAt: null, checking: null, solved: {}, skipped: {}, checks: {}, fails: {}, bonus: null, bonusBySandbox: {}, pending: {}, recent: [], boxes: new Set() });
       p.last = t;
+      p.boxes.add(e.p);
       // An earlier lab's sandbox shutting down doesn't take a player back to it.
       if (!GAME.multi || !p.sandbox || (sandboxLab.get(e.p) ?? 0) >= (sandboxLab.get(p.sandbox) ?? 0)) p.sandbox = e.p;
       const m = e.m;
       let r;
+      const box = boxOf(e.p, id, t);
+      if (/^Setting up environment/.test(m)) box.state = 'booting';
+      else if (/^Terraform apply has been successful/.test(m)) box.state = 'up';
+      else if (/^Running terraform destroy|^Terraform destroy succeeded/.test(m)) box.state = 'gone';
+      if ((r = m.match(/^Executing action: (setup|check|solve|cleanup) for challenge/))) box.script = { action: r[1], status: 'running', t };
+      else if ((r = m.match(/^All scripts completed for action: (\w+)/)) && box.script) box.script = { ...box.script, status: 'ok', t };
+      else if (/^script was aborted/.test(m) && box.script) box.script = { ...box.script, status: 'aborted', t };
+      else if ((r = m.match(/^(\w+) failed: (.*)$/)) && box.script) box.script = { ...box.script, status: 'failed', why: r[2], t };
+      if ((r = m.match(/^setup-\S+: (.*)$/)) && BOX_NOTE.test(r[1]) && !/setup complete ===$/.test(r[1])) {
+        const text = r[1].trim();
+        box.notes = box.notes.filter(n => n.text !== text);
+        box.notes.push({ text, t, warn: /WARNING|ERROR|fail|not available/i.test(text) });
+        if (box.notes.length > 5) box.notes.shift();
+      }
+      if (answering.has(e.p)) {
+        const line = m.match(/^check-\S+: {4,}(.*)$/);
+        if (line) { answering.get(e.p).lines.push(line[1]); continue; }
+        endAnswer(e.p);
+      }
+      if (/^check-\S+: .*for the debrief:\s*$/.test(m)) {
+        answering.set(e.p, { id: p.id, stage: p.checking ?? p.stage, t, lines: [] });
+        continue;
+      }
       if ((r = m.match(/^Executing action: (setup|check|solve) for challenge: (\S+)/))) {
         const known = challengeStage.get(r[2]);
         if (known !== undefined && !sandboxLab.has(e.p)) sandboxLab.set(e.p, GAME.labOf[known]);
@@ -1212,31 +1395,45 @@
         else if (r[1] === 'solve') {
           // A skip runs the solve script and moves on without a check, so the stage earns nothing.
           const s = known ?? p.stage;
-          if (s !== null && !(s in p.solved)) p.skipped[s] = t;
+          // Skipping a stage this player already captured in an earlier sandbox (to catch a restarted lab up)
+          // doesn't undo the capture.
+          if (s !== null && !(s in p.solved)) { p.skipped[s] = t; noteAction(p, t, 'skip', `Skipped ${GAME.label(s)}`); }
+          else if (s !== null) noteAction(p, t, 'stage', `Skipped ${GAME.label(s)} (captured earlier, still counts)`);
         } else {
           const s = known ?? p.stage;
           if (s !== null) p.checks[s] = (p.checks[s] || 0) + 1;
+          if (s !== null) noteAction(p, t, 'check', `Pressed Check on ${GAME.label(s)}`);
           if (s === GAME.bonusStage) p.pending = {};
           p.checkAt = t;
           p.checking = s;
         }
+      } else if (/^Starting script: check-/.test(m)) {
+        // Instruqt sometimes leaves out "Executing action: check", but the check script always starts.
+        p.checkAt = t;
       } else if ((r = m.match(/^setup-\S+: === Setting up Stage (\d+)(?::\s*([^=]*?))?\s*(?:===.*)?$/))) {
         const lab = GAME.labFor(+r[1], r[2] || '', sandboxLab.get(e.p));
         if (lab !== null) sandboxLab.set(e.p, lab);
         const s = GAME.stage(lab ?? 0, +r[1]);
         if (s !== null) {
-          if (s !== p.stage) p.stageAt = t;
+          if (s !== p.stage) { p.stageAt = t; noteAction(p, t, 'stage', `Started ${GAME.label(s)}`); }
+          box.stage = s;
           p.stage = s;
           if (setupFor.has(e.p)) challengeStage.set(setupFor.get(e.p), s);
         }
       } else if ((r = m.match(/^check-\S+: Stage (\d+) complete!/))) {
         const s = GAME.stage(sandboxLab.get(e.p) ?? 0, +r[1]);
         if (s === null || s === GAME.bonusStage) continue;
-        if (!(s in p.solved)) { p.solved[s] = t; captures.push({ id: p.id, what: GAME.stages[s], t }); }
+        if (!(s in p.solved)) {
+          p.solved[s] = t;
+          noteAction(p, t, 'flag', `Captured ${GAME.label(s)}`);
+          captures.push({ id: p.id, what: GAME.stages[s], t });
+          events.push({ id: p.id, kind: 'flag', s, t, pressed: p.checkAt });
+        }
         else p.checks[s]--; // replayed in a restarted sandbox, so not a failed check
       } else if ((r = m.match(/^check-\S+: FAIL: (.*)$/))) {
         if (p.checking !== null) p.fails[p.checking] = { msg: r[1], t };
-      } else if ((r = m.match(/^check-\S+: Bonus ([A-E])( \([^)]*\))?: (.*)$/))) {
+        noteAction(p, t, 'fail', `Check failed: ${r[1]}`);
+      } else if ((r = m.match(/^check-\S+: Bonus ([A-Z])( \([^)]*\))?: (.*)$/))) {
         // Passed bonuses print "Bonus X (Name): ..."; misses print "Bonus X: <reason>".
         const [, k, named, rest] = r;
         const b = rest.match(/^(\d)\/4 correct/);
@@ -1247,11 +1444,13 @@
           bytes: k === 'A' && named ? imageBytes(rest) : null,
           detail: b ? `${b[1]}/4 correct` : named && !/^Completed/.test(rest) ? rest : named ? 'Completed' : rest
         };
-      } else if ((r = m.match(/^check-\S+: Bonus challenges completed: (\d)\/5/))) {
+      } else if ((r = m.match(/^check-\S+: Bonus challenges completed: (\d+)\/(\d+)/))) {
         const first = !p.bonus;
         p.bonusBySandbox[e.p] = p.pending;
-        p.bonus = { count: +r[1], items: bestBonus(Object.values(p.bonusBySandbox)), t };
+        p.bonus = { count: +r[1], total: +r[2], items: bestBonus(Object.values(p.bonusBySandbox)), t };
         if (first) captures.push({ id: p.id, bonus: true, t });
+        noteAction(p, t, 'bonus', `Checked ${GAME.bonusLabel}: ${r[1]}/${r[2]} bonus challenges`);
+        events.push({ id: p.id, kind: 'bonus', count: +r[1], total: +r[2], t, pressed: p.checkAt });
       }
     }
 
@@ -1283,10 +1482,11 @@
     }
     // Stable fallback names, numbered in the order players started.
     [...list].sort((a, b) => a.start - b.start).forEach((p, i) => { p.number = i + 1; });
-    const potOn = assignSpend(list);
+    const potOn = !all && assignSpend(list);
     list.sort((a, b) => b.flags - a.flags || b.bonusCount - a.bonusCount || (potOn ? a.spent - b.spent : 0) ||
       a.elapsed - b.elapsed || a.start - b.start);
-    return { list, captures };
+    for (const sandbox of [...answering.keys()]) endAnswer(sandbox);
+    return { list, captures, events, answers, boxes: [...boxes.values()] };
   }
 
   // With the pot on, what a team took from it breaks ties after flags and bonus points.
@@ -1358,22 +1558,30 @@
 
   // In a replay the pot stands where it did at the replay's clock, so it moves along with the log.
   // Timestamps in purchases.csv are local time, which is how Date.parse reads them without an offset.
-  // With a flag payment (earn and spend), it starts lower and every flag captured on the board pays into it.
-  let potFlags = []; // when each flag on the board was captured, set by render()
+  // With a flag payment (earn and spend), it starts lower and every flag captured on the board pays into it,
+  // and so does every bonus challenge a player completes, once each.
+  let potFlags = [];   // when each flag on the board was captured, set by render()
+  let potBonuses = []; // { t: the player's latest bonus check, n: bonus challenges completed }, set by render()
+  const bonusesDone = items => Object.values(items || {}).filter(it => it.ok).length;
   function potAtNow() {
     const now = replay ? clockNow() : Infinity;
     const active = (potState.purchases || []).filter(p => p.enabled && (!replay || Date.parse(p.timestamp) <= now));
     const spent = active.reduce((n, p) => n + p.cost, 0);
     const flagValue = Number(potState.flag_value) || 0;
-    const base = flagValue > 0 ? Number(potState.earn_start) || 0 : Number(potState.pot_start) || 10000;
-    const flags = flagValue > 0 ? potFlags.length : 0;
-    const remaining = Math.max(0, base + flags * flagValue - spent);
+    const bonusValue = Number(potState.bonus_value) || 0;
+    const earning = flagValue > 0 || bonusValue > 0;
+    const base = earning ? Number(potState.earn_start) || 0 : Number(potState.pot_start) || 10000;
+    const flags = earning ? potFlags.length : 0;
+    const bonuses = earning ? potBonuses.reduce((n, b) => n + b.n, 0) : 0;
+    const earnedFlags = flags * flagValue, earnedBonus = bonuses * bonusValue;
+    const remaining = Math.max(0, base + earnedFlags + earnedBonus - spent);
     const { gold = 7000, silver = 4000 } = potState.thresholds || {};
     const cards = {};
     for (const p of active) (cards[p.team] ||= []).push(p.card);
     return {
       ...potState, spent_total: spent, pot_remaining: remaining, cards_by_team: cards, active, shown: active.length,
-      earning: flagValue > 0, flag_value: flagValue, base, flags, earned: flags * flagValue,
+      earning, flag_value: flagValue, bonus_value: bonusValue, base, flags, bonuses, earnedFlags, earnedBonus,
+      earned: earnedFlags + earnedBonus,
       tier: remaining >= gold ? 'gold' : remaining >= silver ? 'silver' : 'bronze'
     };
   }
@@ -1509,9 +1717,10 @@
     const start = Math.max(1, Number(s.pot_start) || 10000, remaining);
     $('potRemaining').innerHTML = `${fmtNum(remaining)}<small>${s.earning ? 'in the pot' : 'remaining'}</small>`;
     $('potMeta').textContent = s.earning
-      ? `Flags: +${fmtNum(s.earned)} · Spent: ${fmtNum(spent)} · Start: ${fmtNum(s.base)}`
+      ? `Flags: +${fmtNum(s.earnedFlags)}` + (s.bonus_value ? ` · Bonus: +${fmtNum(s.earnedBonus)}` : '') +
+        ` · Spent: ${fmtNum(spent)} · Start: ${fmtNum(s.base)}`
       : `Spent: ${fmtNum(spent)} · Start: ${fmtNum(start)}`;
-    renderCoins(remaining, Number(s.pot_start) || 10000, gold, silver);
+    renderCoins(remaining, s.earning ? Math.max(s.base, gold) : Number(s.pot_start) || 10000, gold, silver);
 
     const tier = (s.tier || 'gold').toLowerCase();
     const nextDrop = tier === 'gold' ? gold - 1 : tier === 'silver' ? silver - 1 : null;
@@ -1528,11 +1737,13 @@
     if (view === 'dashboard') {
       const steps = [
         ...(s.active || []).map(p => [Date.parse(p.timestamp), -p.cost]),
-        ...(s.earning ? potFlags.map(t => [t, s.flag_value]) : [])
+        ...(s.earning ? potFlags.map(t => [t, s.flag_value]) : []),
+        ...(s.earning ? potBonuses.map(b => [b.t, b.n * s.bonus_value]) : [])
       ].sort((a, b) => a[0] - b[0]);
       let level = s.base;
       kpi('kpiPot', fmtNum(remaining), s.earning
-        ? `${label} · +${fmtNum(s.earned)} from ${s.flags} flag${s.flags === 1 ? '' : 's'} · ${fmtNum(spent)} spent`
+        ? `${label} · +${fmtNum(s.earned)} from ${s.flags} flag${s.flags === 1 ? '' : 's'}` +
+          (s.bonus_value ? ` and ${s.bonuses} bonus${s.bonuses === 1 ? '' : 'es'}` : '') + ` · ${fmtNum(spent)} spent`
         : `${label} · ${fmtNum(spent)} spent of ${fmtNum(start)}`,
         [s.base, ...steps.map(([, d]) => Math.max(0, (level += d)))]);
       $('kpiPot').dataset.tier = tier;
@@ -1634,6 +1845,7 @@
     const { list, captures } = build();
     const onBoard = new Set(list.filter(p => !p.hidden).map(p => p.id));
     potFlags = captures.filter(c => !c.bonus && onBoard.has(c.id)).map(c => c.t);
+    potBonuses = list.filter(p => !p.hidden && p.bonus).map(p => ({ t: p.bonus.t, n: bonusesDone(p.bonus.items) }));
     renderPot();
     $('potWarn').textContent = potUnmatched.length
       ? `Not counted in the ranking: ${potUnmatched.join(', ')} matches more than one player. Rename one of them on the board.`
@@ -1749,10 +1961,215 @@
     });
     prevRanks = new Map(top.map((p, i) => [p.id, i]));
     prevSolved = new Map(list.map(p => [p.id, p.flags + p.bonusCount]));
-    if (view === 'dashboard') { helpPlayers = visible; renderHelp(); }
+    if (view === 'dashboard') { helpPlayers = visible; helpHidden = list.filter(p => p.hidden); renderHelp(); renderEvents(); renderAnswers(); renderUnnamed(); renderSandboxes(); }
+  }
+
+  // ---------- unnamed players alert (dashboard) ----------
+  // Players still called "Player N" are usually a test run or someone who skipped the invite form. Dismissing
+  // remembers who was listed (in this browser only), so the alert comes back only when someone new turns up.
+  let unnamedShown = [];
+  function renderUnnamed() {
+    if (view !== 'dashboard') return;
+    unnamedShown = helpPlayers.filter(p => !(aliases[p.id] && aliases[p.id] !== '-') && !p.info?.first);
+    const dismissed = new Set(store.get('ctf-unnamed-dismissed', []));
+    const fresh = unnamedShown.some(p => !dismissed.has(p.id));
+    $('unnamedAlert').hidden = !unnamedShown.length || !fresh;
+    if ($('unnamedAlert').hidden) return;
+    $('unnamedTitle').textContent = `${unnamedShown.length} player${unnamedShown.length === 1 ? '' : 's'} without a name on the board`;
+    $('unnamedList').innerHTML = unnamedShown.map(p => `
+      <span class="unnamed-item" title="Participant ${esc(p.id)}">${esc(displayName(p))}
+        <small>${p.stage === null ? 'starting' : esc(GAME.label(p.stage))} · ${clock(p.last)}</small>
+        <button type="button" data-unnamed-rename="${esc(p.id)}">Rename</button>
+        <button type="button" data-unnamed-hide="${esc(p.id)}">Hide</button></span>`).join('');
+  }
+  $('unnamedList').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.unnamedHide) setAlias(b.dataset.unnamedHide, '-');
+    else if (b.dataset.unnamedRename) {
+      const p = helpPlayers.find(x => x.id === b.dataset.unnamedRename);
+      if (p) rename(p);
+    }
+  });
+  $('unnamedDismiss').onclick = () => {
+    const dismissed = new Set(store.get('ctf-unnamed-dismissed', []));
+    for (const p of unnamedShown) dismissed.add(p.id);
+    store.set('ctf-unnamed-dismissed', [...dismissed]);
+    $('unnamedAlert').hidden = true;
+  };
+
+  // ---------- sandboxes (dashboard) ----------
+  const ago = t => { const m = Math.max(0, Math.round((clockNow() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`; };
+  function renderSandboxes(force = false) {
+    if (view !== 'dashboard' || (!force && $('dashSandboxes').hidden)) return;
+    const { list, boxes } = build({ all: true });
+    const byId = new Map(list.map(p => [p.id, p]));
+    const now = clockNow();
+    const shown = boxes.filter(b => !replay || b.start <= now).map(b => ({ ...b, p: byId.get(b.id) }))
+      .sort((a, b) => (a.state === 'gone') - (b.state === 'gone') || b.last - a.last);
+    const running = shown.filter(b => b.state !== 'gone');
+    const bad = running.filter(b => b.script && (b.script.status === 'failed' || b.script.status === 'aborted') && b.script.action === 'setup');
+    $('boxCount').textContent = running.length;
+    $('boxesBadge').hidden = !bad.length;
+    $('boxesBadge').textContent = bad.length;
+    if ($('dashSandboxes').hidden) return;
+    const STATE = { up: 'Running', booting: 'Booting', gone: 'Stopped' };
+    $('boxRows').innerHTML = shown.map(b => {
+      const sc = b.script;
+      const scText = !sc ? '–' : `${sc.action} · ${sc.status === 'ok' ? 'done' : sc.status}`;
+      const scBad = sc && (sc.status === 'failed' || sc.status === 'aborted');
+      const notes = b.notes.length ? `<ul class="box-notes">${b.notes.map(n => `<li class="${n.warn ? 'warn' : ''}" title="${clock(n.t)}">${esc(n.text)}</li>`).join('')}</ul>` : '';
+      return `<tr class="${b.p?.hidden ? 'hidden-row' : ''}${b.state === 'gone' ? ' gone' : ''}">
+        <td>${b.p ? esc(displayName(b.p)) : '?'}${b.p?.hidden ? ' <small>(hidden)</small>' : ''}</td>
+        <td class="mono" title="Participant ID">${esc(b.sandbox)}</td>
+        <td><span class="box-state ${b.state}">${STATE[b.state]}</span></td>
+        <td>${b.stage === null ? '–' : esc(GAME.label(b.stage))}</td>
+        <td class="mono${scBad ? ' box-bad' : ''}" title="${esc(sc?.why || '')}">${esc(scText)}${sc ? ` · ${clock(sc.t)}` : ''}</td>
+        <td class="mono">${clock(b.start)}</td>
+        <td class="mono">${ago(b.last)}</td>
+        <td>${notes}</td></tr>`;
+    }).join('') || '<tr><td colspan="8">No sandboxes yet</td></tr>';
+  }
+  setInterval(() => renderSandboxes(true), 30000);
+
+  // ---------- teams' answers (dashboard) ----------
+  let lastAnswers = [];
+  function renderAnswers(force = false) {
+    if (view !== 'dashboard' || (!force && $('dashAnswers').hidden)) return;
+    const { list, answers } = build({ all: true });
+    const byId = new Map(list.map(p => [p.id, p]));
+    const now = clockNow();
+    // The latest answer per team and stage: a team that passes a stage again has said it again.
+    const latest = new Map();
+    for (const a of answers) {
+      const p = byId.get(a.id);
+      if (!p || (!showHidden && p.hidden) || (replay && a.t > now)) continue;
+      const key = `${a.id}:${a.stage}`;
+      if (!latest.has(key) || latest.get(key).t <= a.t) latest.set(key, { ...a, p });
+    }
+    lastAnswers = [...latest.values()].sort((a, b) => (a.stage ?? 99) - (b.stage ?? 99) || b.t - a.t);
+    $('answersBadge').hidden = !lastAnswers.length;
+    $('answersBadge').textContent = lastAnswers.length;
+    $('answerCount').textContent = lastAnswers.length;
+    if ($('dashAnswers').hidden) return;
+    const groups = new Map();
+    for (const a of lastAnswers) {
+      const k = a.stage ?? -1;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(a);
+    }
+    $('answerGroups').innerHTML = [...groups.entries()].map(([s, items]) => `
+      <div class="ans-group"><h3>${s < 0 ? 'Stage unknown' : esc(GAME.label(s))} · ${items.length}</h3>
+        <div class="ans-list">${items.map(a => `
+          <div class="ans-card"><div class="ans-who"><span>${esc(displayName(a.p))}</span><small>${clock(a.t)}</small></div>
+            <div class="ans-text">${esc(a.text)}</div></div>`).join('')}</div></div>`).join('')
+      || '<p class="help-note">No answers yet. They appear here as soon as a team passes a stage that asks for one.</p>';
+  }
+  setInterval(() => renderAnswers(true), 30000);
+  $('answersBig').onclick = () => {
+    $('dashAnswers').classList.toggle('big');
+    $('answersBig').textContent = $('dashAnswers').classList.contains('big') ? 'Normal text' : 'Larger text';
+  };
+  $('answersCopy').onclick = async () => {
+    const text = lastAnswers.map(a => `${a.stage == null ? 'Stage unknown' : GAME.label(a.stage)} · ${displayName(a.p)} (${clock(a.t)})\n${a.text}`).join('\n\n');
+    try { await navigator.clipboard.writeText(text); $('answersCopy').textContent = 'Copied'; }
+    catch { $('answersCopy').textContent = 'Copy failed'; }
+    setTimeout(() => { $('answersCopy').textContent = 'Copy all'; }, 1500);
+  };
+
+  // ---------- event log (dashboard) ----------
+  // Every flag and bonus check, including ones that came in after the buzzer and so aren't on the board,
+  // with the countdown's end drawn across it. For settling who made it in time.
+  const clockSec = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function countdownEnd() {
+    if (replay) return replay.countdown ? replay.countdown.start + replay.countdown.duration : null;
+    return final.frozenAt || timer.endsAt || null;
+  }
+  function renderEvents() {
+    if (view !== 'dashboard' || $('dashEvents').hidden) return;
+    const { list, events } = build({ all: true });
+    const byId = new Map(list.map(p => [p.id, p]));
+    const now = clockNow();
+    const shown = events.filter(e => (!replay || e.t <= now) && (showHidden || !byId.get(e.id).hidden)).sort((a, b) => b.t - a.t);
+    const end = countdownEnd(), graceEnd = end && end + LATE_GRACE_MS;
+    $('eventCount').textContent = shown.length;
+    $('eventGrace').textContent = `${LATE_GRACE_MS / 60000} minutes`;
+    $('eventEnd').textContent = !end ? 'Countdown not started' : end > now ? `Countdown ends ${clockSec(end)}` : `Countdown ended ${clockSec(end)}`;
+    const line = (cls, text) => `<tr class="ev-line ${cls}"><td colspan="5">${text}</td></tr>`;
+    const rows = [];
+    let endDrawn = !end || end > now, graceDrawn = !end || graceEnd > now;
+    for (const e of shown) {
+      if (!graceDrawn && e.t <= graceEnd) { rows.push(line('grace-end', `Grace period ended · ${clockSec(graceEnd)}`)); graceDrawn = true; }
+      if (!endDrawn && e.t <= end) {
+        if (!graceDrawn) { rows.push(line('grace-end', `Grace period ended · ${clockSec(graceEnd)}`)); graceDrawn = true; }
+        rows.push(line('end', `Countdown ended · ${clockSec(end)}`));
+        endDrawn = true;
+      }
+      const p = byId.get(e.id);
+      const status = !end ? ['', ''] : e.t <= end ? ['ontime', 'On time'] : e.t <= graceEnd ? ['grace', 'In grace · counts'] : ['late', 'Late · not counted'];
+      const pressedEarly = end && e.pressed && e.pressed <= end && e.t > end;
+      const what = e.kind === 'flag' ? esc(GAME.label(e.s)) : `${esc(GAME.bonusLabel[0].toUpperCase() + GAME.bonusLabel.slice(1))}: ${e.count}/${e.total || Object.keys(GAME.bonus).length} bonus challenges`;
+      const wait = e.pressed ? Math.round((e.t - e.pressed) / 1000) : null;
+      rows.push(`<tr class="${status[0]}">
+        <td class="time">${clockSec(e.t)}</td>
+        <td class="time">${e.pressed ? clockSec(e.pressed) : '–'}${wait !== null ? `<small>${wait} s before it passed</small>` : ''}</td>
+        <td class="ev-who">${esc(displayName(p))}</td>
+        <td>${what}</td>
+        <td><span class="ev-tag">${status[1]}</span>${pressedEarly ? '<small> · pressed before the end</small>' : ''}</td></tr>`);
+    }
+    if (shown.length && !graceDrawn) rows.push(line('grace-end', `Grace period ended · ${clockSec(graceEnd)}`));
+    if (shown.length && !endDrawn) rows.push(line('end', `Countdown ended · ${clockSec(end)}`));
+    $('eventRows').innerHTML = rows.join('');
   }
 
   // ---------- who needs help (dashboard) ----------
+  // The last few things each player did, for the "Latest actions" panel. Kept short: it's a glance, not the log.
+  function noteAction(p, t, kind, text) {
+    p.recent.push({ t, kind, text });
+    if (p.recent.length > 6) p.recent.shift();
+  }
+  let helpHidden = [];
+  function setAlias(id, value) {
+    // A new object each time: the store skips saving a value that compares equal to what it already holds.
+    const next = { ...aliases };
+    if (value) next[id] = value; else delete next[id];
+    aliases = next;
+    if (!replay) store.set('ctf-aliases', aliases);
+    render();
+  }
+  function renderActivity() {
+    const players = [...helpPlayers].sort((a, b) => b.last - a.last);
+    $('activityCount').textContent = players.length;
+    $('activityList').innerHTML = players.map(p => {
+      const email = (p.info?.email || '').toLowerCase();
+      const boxes = p.boxes?.size || 1;
+      const items = [...(p.recent || [])].reverse().map(a =>
+        `<li class="act-${a.kind}"><span class="t">${clock(a.t)}</span><span class="w" title="${esc(a.text)}">${esc(a.text)}</span></li>`).join('');
+      return `<div class="act-player"><div class="act-head">
+          <span class="act-name" title="Participant ${esc(p.id)}${email ? ' · ' + esc(email) : ''}">${esc(displayName(p))}${email ? `<small>${esc(email)}</small>` : ''}${boxes > 1 ? `<small title="Joined by email: ${esc([...p.boxes].join(', '))}">· ${boxes} sandboxes</small>` : ''}</span>
+          <button type="button" data-rename="${esc(p.id)}">Rename</button>
+          <button type="button" data-hide="${esc(p.id)}">${p.hidden ? 'Show' : 'Hide'}</button></div>
+        <ul class="act-list">${items || '<li><span class="w">Nothing yet</span></li>'}</ul></div>`;
+    }).join('') || '<p class="help-note">Waiting for players</p>';
+    const hidden = showHidden ? [] : helpHidden;
+    $('activityHidden').innerHTML = hidden.length
+      ? `<span>Hidden from the board:</span>` + hidden.map(p =>
+        `<button type="button" data-unhide="${esc(p.id)}" title="Participant ${esc(p.id)} · click to show again">${esc(displayName(p))} · show</button>`).join('')
+      : '';
+  }
+  $('activityList').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const p = [...helpPlayers, ...helpHidden].find(x => x.id === (b.dataset.rename || b.dataset.hide));
+    if (b.dataset.rename && p) rename(p);
+    else if (b.dataset.hide) {
+      setAlias(b.dataset.hide, aliases[b.dataset.hide] === '-' ? null : '-');
+    }
+  });
+  $('activityHidden').addEventListener('click', e => {
+    const b = e.target.closest('[data-unhide]');
+    if (b && aliases[b.dataset.unhide] === '-') setAlias(b.dataset.unhide, null);
+  });
   const HELP = { stuck: 3, struggle: 2, quietMin: 12 };
   const HELP_ORDER = { stuck: 0, skip: 1, struggle: 2, watch: 3 };
   const HELP_TAG = { stuck: 'Stuck · go now', skip: 'Skipped', struggle: 'Struggling', watch: 'Gone quiet' };
@@ -1831,7 +2248,7 @@
       }).join('');
       const skips = Object.keys(p.skipped).length;
       const sub = p.done ? 'finished' : `${p.flags}/${flagCount} flags` + (p.stage !== null && !captured(p, p.stage) && !(p.stage in p.skipped) ? ` · on it ${Math.floor((now - p.stageAt) / 60000)} min` : '');
-      return `<tr><td class="hteam" title="${esc(displayName(p))}">${esc(displayName(p))}<small>${sub}</small></td>${cells}` +
+      return `<tr><td class="hteam" data-rename="${esc(p.id)}" title="${esc(displayName(p))} · click to rename or hide">${esc(displayName(p))}<small>${sub}</small></td>${cells}` +
         `<td class="num${total >= 5 ? ' hot' : ''}">${total}</td><td class="num${skips ? ' hot' : ''}">${skips || ''}</td></tr>`;
     }).join('');
     const perStage = stages.map(s => ({
@@ -1854,7 +2271,13 @@
         <div class="stack"><div class="seg f" style="height:${x.f / max * 96}px"></div><div class="seg s" style="height:${x.k / max * 96}px"></div></div>
         <label>${x.s === GAME.bonusStage ? (GAME.multi ? 'End' : 'Bonus') : shortStage(x.s)}</label><span class="on">${x.on ? `${x.on} on it` : '&nbsp;'}</span>
       </div>`).join('');
+    renderActivity();
   }
+  $('helpGrid').addEventListener('click', e => {
+    const c = e.target.closest('[data-rename]');
+    const p = c && helpPlayers.find(x => x.id === c.dataset.rename);
+    if (p) rename(p);
+  });
   $('helpCards').addEventListener('click', e => {
     const b = e.target.closest('[data-checkin]');
     if (!b) return;
@@ -1872,9 +2295,7 @@
     const v = prompt(`Name for participant ${p.id}\n\nLeave empty to reset, or type - to hide this player.`, current);
     if (v === null) return;
     const name = v.trim();
-    if (name) aliases[p.id] = name; else delete aliases[p.id];
-    if (!replay) store.set('ctf-aliases', aliases);
-    render();
+    setAlias(p.id, name || null);
   }
 
   // ---------- activity report CSV (names only) ----------
@@ -1953,6 +2374,17 @@
     $('authAlert').hidden = !problems.length;
     $('authSaid').textContent = problems.length ? `Instruqt said: ${problems.join(' · ')}` : '';
   }
+  function showNamesApi(problems) {
+    $('namesAlert').hidden = !problems.length;
+    const invite = problems[0]?.invite || '<invite>';
+    $('namesCmd').textContent = `python3 instruqt_api.py names ${invite}`;
+    $('namesSaid').textContent = problems.map(x => `Invite ${x.invite}: ${x.problem}`).join(' · ');
+  }
+  $('namesCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('namesCmd').textContent); $('namesCopy').textContent = 'Copied'; }
+    catch { $('namesCopy').textContent = 'Copy failed'; }
+    setTimeout(() => { $('namesCopy').textContent = 'Copy command'; }, 1500);
+  });
   $('authCopy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText('instruqt auth login'); $('authCopy').textContent = 'Copied'; }
     catch { $('authCopy').textContent = 'Copy failed'; }
@@ -1969,6 +2401,7 @@
     const es = new EventSource('events');
     es.addEventListener('status', ev => { const s = JSON.parse(ev.data); setStatus(s.state, s.message); });
     es.addEventListener('auth', ev => showAuth(JSON.parse(ev.data).problems || []));
+    es.addEventListener('namesapi', ev => showNamesApi(JSON.parse(ev.data).problems || []));
     es.addEventListener('names', ev => {
       const names = JSON.parse(ev.data);
       if (!Object.keys(names).length) return;
@@ -2240,6 +2673,7 @@
     clearInterval(tick);
     if (timer.endsAt || replay) tick = setInterval(drawClock, 250);
     drawClock();
+    renderEvents();
   }
   function toggleClock() {
     if (replay) return replayCommand(replay.paused ? 'play' : 'pause');
@@ -2480,7 +2914,7 @@
     const list = $('teamList');
     list.innerHTML = '';
     const label = String(displayConfig.teamLabel || 'Lanternfish team\nhere today').split('\n');
-    $('teamLabel').innerHTML = `${esc(label[0] || 'Team')}<br>${esc(label[1] || 'here today')}`;
+    $('teamLabel').textContent = `${label[0] || 'Team'} ${label[1] ?? 'here today'}`.trim();
     const members = Array.isArray(displayConfig.team) ? displayConfig.team : [];
     for (const m of members) {
       if (!m?.name) continue;
@@ -2530,12 +2964,28 @@
     } catch { $('joinQr').hidden = true; }
   }
 
+  // A third of the way in, late joiners are rare, so the card settles on the survey for the rest of the game.
+  const pinnedCard = () => links.survey && timer.duration - remaining() >= timer.duration / 3 ? 'survey' : null;
+
+  function renderCardNext() {
+    const kinds = Object.keys(CARDS).filter(k => links[k]);
+    const el = $('cardNext');
+    el.hidden = cardHeld || kinds.length < 2 || !kinds.includes(shownCard) || pinnedCard() === shownCard;
+    if (el.hidden) { delete el.dataset.key; return; }
+    const ms = rotateMs(shownCard), key = `${shownAt}:${ms}`;
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    const bar = el.firstElementChild;
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = `card-next ${ms}ms linear ${shownAt - Date.now()}ms forwards`;
+  }
+
   function updateCard(force) {
     const kinds = Object.keys(CARDS).filter(k => links[k]);
     $('join').hidden = !kinds.length;
     if (!kinds.length) { shownCard = null; return; }
-    // A third of the way in, late joiners are rare, so the card settles on the survey for the rest of the game.
-    const pinned = links.survey && timer.duration - remaining() >= timer.duration / 3 ? 'survey' : null;
+    const pinned = pinnedCard();
     let next = shownCard;
     if (!kinds.includes(shownCard)) next = kinds[0];
     else if (cardHeld) next = shownCard;
@@ -2560,6 +3010,7 @@
     $('cardPause').title = held ? 'Resume switching between the codes' : 'Pause on this code';
     $('cardPause').setAttribute('aria-label', $('cardPause').title);
     if (!held) shownAt = Date.now();
+    renderCardNext();
   }
   function stepCard(step) {
     const kinds = Object.keys(CARDS).filter(k => links[k]);
@@ -2597,8 +3048,9 @@
     updateCard(true);
   };
   $('joinEdit').onclick = editLinks;
-  updateCard();
-  setInterval(updateCard, 1000);
+  const tickCard = force => { updateCard(force); renderCardNext(); };
+  tickCard();
+  setInterval(tickCard, 1000);
 
   // ---------- partner logo ----------
   // Shown next to the host's, optionally on a white tile. A picked image is kept in the browser as a data URL.
@@ -2695,14 +3147,20 @@
     $('dashPot').append($('pot'));
     $('dashControls').append(footer);
     const showTab = tab => {
-      $('dashPot').hidden = tab === 'help';
+      if (!['overview', 'help', 'events', 'answers', 'sandboxes'].includes(tab)) tab = 'overview';
+      $('dashPot').hidden = tab !== 'overview';
       $('dashHelp').hidden = tab !== 'help';
+      $('dashEvents').hidden = tab !== 'events';
+      $('dashAnswers').hidden = tab !== 'answers';
+      $('dashSandboxes').hidden = tab !== 'sandboxes';
       $('dashNav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
       store.set('ctf-dash-tab', tab);
       renderHelp();
+      renderEvents();
+      renderAnswers(true);
+      renderSandboxes(true);
     };
-    $('dashNav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
-    showTab(new URLSearchParams(location.search).get('tab') || store.get('ctf-dash-tab', 'overview'));
+    $('dashNav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };    showTab(new URLSearchParams(location.search).get('tab') || store.get('ctf-dash-tab', 'overview'));
   }
   new ResizeObserver(() => document.body.style.setProperty('--footer-h', footer.offsetHeight + 'px')).observe(footer);
   $('menuToggle').onclick = () => { if (view !== 'dashboard') setMenu(!document.body.classList.contains('menu-hidden')); };
@@ -2748,8 +3206,9 @@
     $('ctfStream').title = cfg.streaming ? 'Stop streaming the track logs into this CTF' : 'Stream the track logs into this CTF and record them';
     $('ctfInfo').textContent = (isLive
       ? `Live · ${cfg.track} · from ${fmtSince(cfg.since)}${cfg.streaming ? '' : ' · not recording'}`
-      : `Replay · ${replaySource(cfg.replay)}`) + (!cfg.pot?.enabled ? ' · no pot' : cfg.pot.flag_value
-        ? ` · pot ${fmtNum(cfg.pot.earn_start)} + ${fmtNum(cfg.pot.flag_value)} a flag`
+      : `Replay · ${replaySource(cfg.replay)}`) + (!cfg.pot?.enabled ? ' · no pot' : cfg.pot.flag_value || cfg.pot.bonus_value
+        ? ` · pot ${fmtNum(cfg.pot.earn_start)} + ${fmtNum(cfg.pot.flag_value)} a flag` +
+          (cfg.pot.bonus_value ? `, ${fmtNum(cfg.pot.bonus_value)} a bonus` : '')
         : ` · pot ${fmtNum(cfg.pot.start)}`);
   }
   function fillCtfs(list) {
@@ -2806,6 +3265,7 @@
     F.potGold.value = c.pot?.gold ?? '';
     F.potSilver.value = c.pot?.silver ?? '';
     F.potFlagValue.value = c.pot?.flag_value ?? 0;
+    F.potBonusValue.value = c.pot?.bonus_value ?? 0;
     F.potEarnStart.value = c.pot?.earn_start ?? '';
     F.cards.value = Object.entries(c.cards || {}).map(([code, name]) => `${code} ${name}`.trim()).join('\n');
     F.teamLabel.value = String(displayConfig.teamLabel || '').split('\n').join(' | ');
@@ -2826,7 +3286,7 @@
       streaming: F.streaming.checked, replay: F.replay.value.trim(), speed: num(F.speed) ?? 0,
       countdown: F.countdown.value.trim(), minutes: num(F.minutes) ?? 60,
       pot: { enabled: F.potEnabled.checked, start: num(F.potStart), gold: num(F.potGold), silver: num(F.potSilver),
-        flag_value: num(F.potFlagValue) ?? 0, earn_start: num(F.potEarnStart) },
+        flag_value: num(F.potFlagValue) ?? 0, bonus_value: num(F.potBonusValue) ?? 0, earn_start: num(F.potEarnStart) },
       cards: F.cards.value
     };
     const display = {

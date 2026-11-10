@@ -10,8 +10,15 @@
     python3 ctf.py games                            # the games a CTF can score, and their stages
     python3 ctf.py cards riptide-demo --from ../riptide/hints   # the deck's card names
     python3 ctf.py cards riptide-demo            # show its cards
+    python3 ctf.py screen demo-nov                # what its screen shows: links, team, partner logo
+    python3 ctf.py screen demo-nov --join https://example.com/join --survey https://example.com/feedback
+    python3 ctf.py screen demo-nov --partner https://example.com/logo.png   # downloaded into assets/
+    python3 ctf.py screen demo-nov --partner assets/partner-logo.png   # or --partner none
+    python3 ctf.py screen demo-nov --team "Marina Reyes|Lanternfish|assets/team/marina-reyes.png" \\
+        --team "Theo Brandt|Lanternfish"              # replaces the whole team; --team-label "Ask us|for help"
     python3 ctf.py set demo-nov pot.start=8000 pot.gold=5600 pot.silver=3200
     python3 ctf.py set demo-nov pot.flag_value=150 pot.earn_start=5000   # earn and spend; pot.flag_value=0 for spend only
+    python3 ctf.py set demo-nov pot.bonus_value=400   # what each bonus challenge completed pays in
     python3 ctf.py set demo-nov streaming=no      # stop recording this one
     python3 ctf.py use demo-nov                   # what / and pot.py open by default
     python3 ctf.py dump demo-nov runs/demo-nov  # log.txt, names.json and purchases.csv, replayable later
@@ -30,8 +37,12 @@ the dashboard's settings. Without one, the standard codes can be bought, unnamed
 A running serve.py notices new and changed CTFs within a few seconds.
 """
 import argparse
+import base64
 import json
+import mimetypes
 import re
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import ctfdb
@@ -52,6 +63,51 @@ def parse_value(text):
     return text
 
 
+def partner_logo(value):
+    """What the screen's partner setting should hold: a path the server can serve, a data URL, or "" for none.
+
+    A URL is downloaded into assets/ and served from there. A file inside this folder is referred to by its path;
+    one elsewhere is embedded, the way the page's own upload does it.
+    """
+    if value.strip().lower() in ("", "none", "off"):
+        return ""
+    if re.match(r"https?://", value):
+        name = Path(urllib.parse.urlparse(value).path).name or "partner-logo.png"
+        target = ctfdb.ROOT / "assets" / name
+        req = urllib.request.Request(value, headers={"User-Agent": "ctf-leaderboard"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            target.write_bytes(resp.read())
+        print(f"Downloaded {value} to {target.relative_to(ctfdb.ROOT)}")
+        return str(target.relative_to(ctfdb.ROOT))
+    path = Path(value).expanduser().resolve()
+    if not path.is_file():
+        raise ValueError(f"No such file: {value}")
+    try:
+        return str(path.relative_to(ctfdb.ROOT))
+    except ValueError:
+        kind = mimetypes.guess_type(path.name)[0] or "image/png"
+        return f"data:{kind};base64,{base64.b64encode(path.read_bytes()).decode()}"
+
+
+def describe_screen(slug):
+    s = ctfdb.get_settings(slug)
+    shown = s.get("ctf-display") or {}
+    partner = s.get("ctf-partner")
+    partner = "(the default placeholder)" if partner is None else "(none)" if partner == "" else \
+        "(an uploaded image)" if str(partner).startswith("data:") else partner
+    lines = [f"{slug}",
+             f"  join link    {s.get('ctf-link-join') or '(none)'}",
+             f"  survey link  {s.get('ctf-link-survey') or '(none)'}",
+             f"  partner logo {partner}",
+             f"  team label   {(shown.get('teamLabel') or '').replace(chr(10), ' | ')}",
+             f"  staff shown  {'yes' if s.get('ctf-include-staff') else 'no (@lanternfish.example and @instruqt.com players are hidden)'}",
+             f"  hidden       {', '.join(k for k, v in (s.get('ctf-aliases') or {}).items() if v == '-') or '(nobody)'}",
+             "  team"]
+    lines += [f"    {m.get('name', '')} | {m.get('role', '')} | {m.get('image', '')}" for m in shown.get("team") or []] \
+        or ["    (nobody)"]
+    return "\n".join(lines)
+
+
 def describe(c):
     flags = []
     if c["archived"]:
@@ -61,7 +117,8 @@ def describe(c):
     else:
         where = f"replay of {c['replay']}"
     p = c["pot"]
-    start = f"{p['earn_start']} + {p['flag_value']} a flag" if p["flag_value"] else p["start"]
+    start = (f"{p['earn_start']} + {p['flag_value']} a flag" + (f", {p['bonus_value']} a bonus" if p["bonus_value"] else "")
+             if p["flag_value"] or p["bonus_value"] else p["start"])
     pot = f"pot {start} (gold {p['gold']}, silver {p['silver']})" if p["enabled"] else "no pot"
     game = games.preset_of(c["game"]) or "its own game"
     return f"{c['slug']:<20} {c['title']} · {game} · {where} · {pot}" + (f" [{', '.join(flags)}]" if flags else "")
@@ -103,11 +160,12 @@ def main():
     add.add_argument("--gold", type=int, help="gold while at least this much is left")
     add.add_argument("--silver", type=int, help="silver while at least this much is left")
     add.add_argument("--flag-value", type=int, help="earn and spend: what each captured flag pays into the pot (default 0, spend only)")
+    add.add_argument("--bonus-value", type=int, help="earn and spend: what each bonus challenge completed pays in (default 0)")
     add.add_argument("--earn-start", type=int, help="earn and spend: what the pot starts at")
     add.add_argument("--purchases", metavar="CSV", help="purchases to start with (for a replay, the ones made on the day)")
     add.add_argument("--cards", metavar="PATH", help="the deck's card names: the workshop's hints folder")
 
-    st = sub.add_parser("set", help="change settings: key=value, with game, track, pot.start, pot.gold, pot.silver, pot.flag_value, pot.earn_start, pot.enabled")
+    st = sub.add_parser("set", help="change settings: key=value, with game, track, pot.start, pot.gold, pot.silver, pot.flag_value, pot.bonus_value, pot.earn_start, pot.enabled")
     st.add_argument("slug")
     st.add_argument("pairs", nargs="+", metavar="key=value")
 
@@ -120,6 +178,18 @@ def main():
     cards.add_argument("slug")
     cards.add_argument("--from", dest="source", metavar="PATH", help="hints folder, its README.md, or its cards folder")
     cards.add_argument("--clear", action="store_true", help="go back to the standard codes, unnamed")
+    sc = sub.add_parser("screen", help="show or change what the screen shows: the links, the team and the partner logo")
+    sc.add_argument("slug")
+    sc.add_argument("--join", help="the join link the screen shows, and makes a QR code of (empty for none)")
+    sc.add_argument("--survey", help="the feedback link the screen shows, and makes a QR code of (empty for none)")
+    sc.add_argument("--partner", help="partner logo: a URL (downloaded into assets/), a file, or none")
+    sc.add_argument("--team", action="append", metavar="NAME|ROLE|IMAGE",
+                    help="one team member, repeatable; replaces the whole team (role and image are optional)")
+    sc.add_argument("--team-label", help='the label beside the team, "|" for a line break, like "Ask us|for help"')
+    sc.add_argument("--hide", action="append", metavar="PARTICIPANT_ID", help="hide a player from the board (repeatable)")
+    sc.add_argument("--unhide", action="append", metavar="PARTICIPANT_ID", help="show a hidden player again (repeatable)")
+    sc.add_argument("--include-staff", choices=("yes", "no"),
+                    help="show @lanternfish.example and @instruqt.com players (for test runs); they're hidden by default")
     dump = sub.add_parser("dump", help="write log.txt, names.json and purchases.csv to a folder")
     dump.add_argument("slug")
     dump.add_argument("folder")
@@ -153,7 +223,7 @@ def main():
                 cfg["invites"] = args.invite
             cfg["pot"] = {k: v for k, v in {"enabled": not args.no_pot, "start": args.pot_start, "gold": args.gold,
                                              "silver": args.silver, "flag_value": args.flag_value,
-                                             "earn_start": args.earn_start}.items() if v is not None}
+                                             "bonus_value": args.bonus_value, "earn_start": args.earn_start}.items() if v is not None}
             c = ctfdb.create_ctf(args.slug, cfg)
             if args.purchases:
                 print(f"Imported {ctfdb.import_purchases(c['slug'], args.purchases)} purchases")
@@ -198,6 +268,46 @@ def main():
                                  f"or dump it first: ctf.py dump {args.slug} <folder>")
             ctfdb.delete_ctf(args.slug)
             print(f"Deleted {args.slug}")
+        elif args.command == "screen":
+            if not ctfdb.get_ctf(args.slug):
+                raise ValueError(f"No CTF called {args.slug}")
+            if args.join is not None:
+                ctfdb.set_setting(args.slug, "ctf-link-join", args.join.strip())
+            if args.survey is not None:
+                ctfdb.set_setting(args.slug, "ctf-link-survey", args.survey.strip())
+            if args.partner is not None:
+                ctfdb.set_setting(args.slug, "ctf-partner", partner_logo(args.partner))
+            if args.include_staff is not None:
+                ctfdb.set_setting(args.slug, "ctf-include-staff", args.include_staff == "yes")
+            if args.hide or args.unhide:
+                aliases = ctfdb.get_settings(args.slug).get("ctf-aliases") or {}
+                for pid in args.hide or []:
+                    aliases[pid.strip()] = "-"
+                for pid in args.unhide or []:
+                    if aliases.get(pid.strip()) == "-":
+                        del aliases[pid.strip()]
+                ctfdb.set_setting(args.slug, "ctf-aliases", aliases)
+            if args.team is not None or args.team_label is not None:
+                shown = ctfdb.get_settings(args.slug).get("ctf-display") or {}
+                shown.setdefault("teamLabel", "Lanternfish team\nhere today")
+                if args.team_label is not None:
+                    shown["teamLabel"] = "\n".join(p.strip() for p in args.team_label.split("|") if p.strip()) \
+                        or "Lanternfish team\nhere today"
+                if args.team is not None:
+                    team = []
+                    for entry in args.team:
+                        name, role, image = (p.strip() for p in (entry.split("|") + ["", ""])[:3])
+                        if not name:
+                            raise ValueError(f"--team {entry!r} has no name")
+                        if image and not (ctfdb.ROOT / image).is_file():
+                            print(f"Warning: {image} isn't a file in {ctfdb.ROOT.name}/, so that photo won't show")
+                        team.append({"name": name, "role": role, "image": image})
+                    shown["team"] = team
+                ctfdb.set_setting(args.slug, "ctf-display", shown)
+            print(describe_screen(args.slug))
+            if any(v is not None for v in (args.join, args.survey, args.partner, args.team, args.team_label,
+                                           args.include_staff, args.hide, args.unhide)):
+                print("Restart serve.py to see the change: a running server keeps the screen settings it started with.")
         elif args.command == "dump":
             if not ctfdb.get_ctf(args.slug):
                 raise ValueError(f"No CTF called {args.slug}")

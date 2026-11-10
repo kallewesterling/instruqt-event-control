@@ -67,6 +67,8 @@ def default_config():
             # Earn and spend: with a flag payment, the pot starts at earn_start and every flag captured pays into it.
             # 0 keeps it spend-only, starting at `start`.
             "flag_value": int(os.getenv("POT_FLAG_VALUE", "0")),
+            # And each bonus challenge completed pays this in, once per challenge per player.
+            "bonus_value": int(os.getenv("POT_BONUS_VALUE", "0")),
             "earn_start": int(os.getenv("POT_EARN_START", "5000")),
         },
         # Hint and solution cards: code -> name. Empty means the standard codes, unnamed.
@@ -138,12 +140,15 @@ def check_config(cfg):
     if isinstance(cfg.get("invites"), str):
         cfg["invites"] = [i for i in re.split(r"[\s,]+", cfg["invites"]) if i]
     pot = cfg["pot"]
-    for key in ("start", "gold", "silver", "flag_value", "earn_start"):
+    for key in ("start", "gold", "silver", "flag_value", "bonus_value", "earn_start"):
         pot[key] = int(pot[key])
-    if not pot["start"] >= pot["gold"] >= pot["silver"] >= 0:
-        raise ValueError("The pot needs start >= gold >= silver >= 0")
-    if pot["flag_value"] < 0 or pot["earn_start"] < 0:
-        raise ValueError("The flag payment and the earn-and-spend start can't be negative")
+    earns = pot["flag_value"] > 0 or pot["bonus_value"] > 0
+    if not pot["gold"] >= pot["silver"] >= 0:
+        raise ValueError("The pot needs gold >= silver >= 0")
+    if not earns and pot["start"] < pot["gold"]:
+        raise ValueError("A spend-only pot needs start >= gold, or it can never be gold")
+    if pot["flag_value"] < 0 or pot["bonus_value"] < 0 or pot["earn_start"] < 0:
+        raise ValueError("The flag and bonus payments and the earn-and-spend start can't be negative")
     cfg["speed"] = float(cfg.get("speed") or 0)
     cfg["minutes"] = float(cfg.get("minutes") or 60)
     return cfg
@@ -167,13 +172,15 @@ def get_ctf(slug):
 
 
 def display_defaults():
-    """Screen settings a new CTF starts with: the Lanternfish team and the links in display-config.json."""
+    """Screen settings a new CTF starts with: the Lanternfish team, the partner logo and the links in display-config.json."""
     path = ROOT / "display-config.json"
     try:
         cfg = json.loads(path.read_text())
     except (OSError, ValueError):
         return {}
     out = {"ctf-display": {"teamLabel": cfg.get("teamLabel", "Lanternfish team\nhere today"), "team": cfg.get("team", [])}}
+    if cfg.get("partner"):
+        out["ctf-partner"] = cfg["partner"]
     for key, link in (cfg.get("links") or {}).items():
         out[f"ctf-link-{key}"] = link
     return out

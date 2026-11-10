@@ -16,6 +16,14 @@ PRESETS = {
         "bonus_names": {"A": "Smallest Image", "B": "SBOM Detective", "C": "Sign Your Own", "D": "Write a Policy",
                         "E": "CI/CD Gate"},
     },
+    "lighthouse-advanced": {
+        "title": "Operation Lighthouse (Advanced)",
+        "labs": [{"name": "", "track": "lanternfish-labs/ctf-operation-lighthouse-advanced",
+                  "stages": ["Recon", "Harden the Fortress", "Patch the Pipes", "Trust but Verify", "Bonus Round"]}],
+        "bonus": {"lab": 0, "stage": 4},
+        "bonus_names": {"A": "Smallest Image", "B": "SBOM Detective", "C": "Sign Your Own", "D": "Write a Policy",
+                        "E": "CI/CD Gate", "F": "The Calling Card"},
+    },
     "riptide": {
         "title": "Operation Riptide",
         "labs": [

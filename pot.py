@@ -25,6 +25,7 @@ import deck
 
 ROOT = Path(__file__).resolve().parent
 VALID_KINDS = {"hint", "solution"}
+KIND_LABEL = {"hint": "hint", "solution": "answer key"}
 CSV_HEADER = ["timestamp", "team", "card", "kind", "cost"]
 
 
@@ -126,15 +127,16 @@ def tier_for_remaining(remaining, cfg):
 
 
 def earning(cfg):
-    return cfg.get("flag_value", 0) > 0
+    return cfg.get("flag_value", 0) > 0 or cfg.get("bonus_value", 0) > 0
 
 
-def summarize(rows, cfg, flags=0):
-    """What is left: the start, plus what flags paid in (earn and spend only), less what was bought, never below 0."""
+def summarize(rows, cfg, flags=0, bonuses=0):
+    """What is left: the start, plus what flags and bonus challenges paid in (earn and spend only), less what was
+    bought, never below 0."""
     rows = [r for r in rows if r.get("enabled", True)]
     spent_total = sum(r["cost"] for r in rows)
     base = cfg["earn_start"] if earning(cfg) else cfg["start"]
-    earned = flags * cfg.get("flag_value", 0)
+    earned = flags * cfg.get("flag_value", 0) + bonuses * cfg.get("bonus_value", 0)
     pot_remaining = max(0, base + earned - spent_total)
     cards_by_team = defaultdict(list)
     for row in rows:
@@ -148,15 +150,16 @@ def summarize(rows, cfg, flags=0):
         "thresholds": {"gold": cfg["gold"], "silver": cfg["silver"]},
         "pot_start": cfg["start"],
         "flag_value": cfg.get("flag_value", 0),
+        "bonus_value": cfg.get("bonus_value", 0),
         "earn_start": cfg.get("earn_start", 0),
         "earned": earned,
     }
 
 
-def build_state(slug, cfg=None, flags=0):
-    """The pot from purchases. The board adds what flags paid in itself, from the captures it has parsed."""
+def build_state(slug, cfg=None, flags=0, bonuses=0):
+    """The pot from purchases. The board adds what flags and bonuses paid in itself, from the captures it has parsed."""
     rows = ctfdb.list_purchases(slug)
-    state = summarize(rows, cfg or pot_config(slug), flags)
+    state = summarize(rows, cfg or pot_config(slug), flags, bonuses)
     state["purchases"] = rows
     return state
 
@@ -207,6 +210,17 @@ def inferred_cost(rows, team, kind):
     return 100 if prior_hints == 0 else 500
 
 
+def check_not_owned(rows, team, card, kind, cards=None, skip_id=None):
+    """A team buys each half of a card once, and has no use for the hint once it holds the answer key."""
+    mine = [r for r in rows if r["enabled"] and r.get("id") != skip_id and r["card"] == card
+            and normalize_team(r["team"]) == normalize_team(team)]
+    label = deck.label(card, cards)
+    if any(r["kind"] == kind for r in mine):
+        raise ValueError(f"{team} already bought the {KIND_LABEL[kind]} for {label}.")
+    if kind == "hint" and any(r["kind"] == "solution" for r in mine):
+        raise ValueError(f"{team} already has the answer key for {label}, so the hint would add nothing.")
+
+
 def append_purchase(slug, team, card, kind, cost=None, exact=False):
     """`exact` takes the team name as given, for the dashboard, whose dropdown lists the board's own names."""
     rows = ctfdb.list_purchases(slug)
@@ -218,6 +232,7 @@ def append_purchase(slug, team, card, kind, cost=None, exact=False):
         matched_team, source = match_team(team, known_teams(slug, rows))
     cards = cards_of(slug)
     card, kind = check_card(card, cards), check_kind(kind)
+    check_not_owned(rows, matched_team, card, kind, cards)
     final_cost = parse_cost(cost) if cost is not None else inferred_cost(rows, matched_team, kind)
     stamp = datetime.now().replace(microsecond=0).isoformat()
     ctfdb.add_purchase(slug, stamp, matched_team, card, kind, final_cost)
@@ -251,6 +266,9 @@ def update_purchase(slug, row_id, timestamp, changes):
         fields["cost"] = inferred_cost(earlier, fields.get("team", row["team"]), fields["kind"])
     if "enabled" in changes:
         fields["enabled"] = bool(changes["enabled"])
+    after = {**row, **fields}
+    if after["enabled"] and {"team", "card", "kind", "enabled"} & fields.keys():
+        check_not_owned(rows, after["team"], after["card"], after["kind"], cards_of(slug), skip_id=row_id)
     ctfdb.update_purchase(slug, row_id, fields)
 
 
@@ -265,26 +283,29 @@ def undo_last(slug):
 
 
 def flags_captured(slug):
-    """Flags captured by the players on the board, read from the CTF's recorded log."""
+    """Flags captured, and bonus challenges completed, by the players on the board, read from the CTF's recorded log."""
     ctf = ctfdb.get_ctf(slug)
     entries = ctfdb.load_log(slug)
     if not entries:
-        return 0
+        return 0, 0
     settings = ctfdb.get_settings(slug)
     names = {pid: {**n, **({"alias": settings["ctf-aliases"][pid]} if pid in (settings.get("ctf-aliases") or {}) else {})}
              for pid, n in ctfdb.load_names(slug).items()}
     report = ctf_report.analyse(entries, names, game=ctf["profile"], include_staff=bool(settings.get("ctf-include-staff")))
-    return sum(p["flags"] for p in report["players"])
+    flags = sum(p["flags"] for p in report["players"])
+    bonuses = sum(sum(1 for it in p["bonus"].values() if it["ok"]) for p in report["players"])
+    return flags, bonuses
 
 
 def status(slug):
     cfg = pot_config(slug)
-    flags = flags_captured(slug) if earning(cfg) else 0
-    state = build_state(slug, cfg, flags)
+    flags, bonuses = flags_captured(slug) if earning(cfg) else (0, 0)
+    state = build_state(slug, cfg, flags, bonuses)
     print(f"CTF:            {slug}")
     if earning(cfg):
         print(f"Pot start:      {cfg['earn_start']} (earn and spend)")
-        print(f"Earned:         {state['earned']} ({flags} flags x {cfg['flag_value']})")
+        print(f"Earned:         {state['earned']} ({flags} flags x {cfg['flag_value']}"
+              f" + {bonuses} bonus challenges x {cfg.get('bonus_value', 0)})")
     else:
         print(f"Pot start:      {state['pot_start']}")
     print(f"Spent total:    {state['spent_total']}")

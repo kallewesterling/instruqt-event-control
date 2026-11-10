@@ -41,6 +41,7 @@ from pathlib import Path
 import ctf_report
 import ctfdb
 import games
+import instruqt_api
 import pot
 
 ROOT = Path(__file__).resolve().parent
@@ -55,6 +56,10 @@ RESTART_KEYS = ("mode", "track", "since", "replay", "speed", "countdown", "minut
 SETTING_KEY = re.compile(r"ctf-[a-z0-9-]+|topN|nameMode")
 
 
+def stamp():
+    return datetime.now().strftime("%H:%M:%S")
+
+
 class Hub:
     """One CTF's state: every log entry seen so far, its names, pot and screen settings, fanned out to its pages."""
 
@@ -67,6 +72,7 @@ class Hub:
                 self._keep(e)
         self.status = {"state": "connecting", "message": "Starting"}
         self.auth = {}
+        self.names_api = {}  # invite id -> why the API isn't giving form names, while it isn't
         self.names = ctfdb.load_names(self.slug)
         self.settings = ctfdb.get_settings(self.slug)
         self.clock = None
@@ -87,7 +93,7 @@ class Hub:
         return True
 
     def log(self, message):
-        print(f"[{self.slug}] {message}", flush=True)
+        print(f"{stamp()} [{self.slug}] {message}", flush=True)
 
     def add(self, entry):
         """Store, record and broadcast an entry; returns False if it was already seen."""
@@ -123,6 +129,20 @@ class Hub:
             self._broadcast("auth", self.auth_state())
         if problem:
             self.log(f"[auth] Instruqt login problem ({source}). Run `instruqt auth login`.")
+
+    def set_names_api(self, source, problem):
+        """Remember (or, with no problem, forget) that the API isn't giving invite form names, for the dashboard."""
+        with self.lock:
+            if self.names_api.get(source) == problem or (problem is None and source not in self.names_api):
+                return
+            if problem is None:
+                del self.names_api[source]
+            else:
+                self.names_api[source] = problem
+            self._broadcast("namesapi", self.names_api_state())
+
+    def names_api_state(self):
+        return {"problems": [{"invite": k, "problem": v} for k, v in sorted(self.names_api.items())]}
 
     def auth_state(self):
         return {"problems": sorted(set(self.auth.values()))}
@@ -203,7 +223,7 @@ class Hub:
             return q, {
                 "backlog": list(self.entries), "status": dict(self.status), "names": dict(self.names),
                 "clock": self.clock, "pot": dict(self.pot), "config": self.cfg, "settings": dict(self.settings),
-                "ctfs": list(self.ctfs), "auth": self.auth_state(),
+                "ctfs": list(self.ctfs), "auth": self.auth_state(), "namesapi": self.names_api_state(),
             }
 
     def unsubscribe(self, q):
@@ -260,6 +280,11 @@ def parse_active_users(text):
         name = re.sub(r"[<>()\[\]\"]", "", EMAIL.sub("", user)).strip(" ,-")
         out[pid] = {"name": name, "email": m.group(0).lower() if m else ""}
     return out
+
+
+API_FALLBACK = ("Check the key with: python3 instruqt_api.py names {invite}. Meanwhile, log in to Instruqt in a browser, "
+                "export the invite's sign-ups (Share > Invites > the invite > ... > Download CSV report) and load the "
+                "CSV on the dashboard with Load file.")
 
 
 def invite_id(value):
@@ -556,10 +581,43 @@ class Event:
             self.stopped.wait(delay)
 
     def poll_names(self):
-        """Ask Instruqt who is playing each invite, every few seconds, and remember their names."""
-        warned = set()
+        """Ask Instruqt who is playing each invite, every few seconds, and remember their names.
+
+        With an API key (see instruqt_api.py), the names people typed into the invite's form come from the API
+        first, so players who didn't sign in to Instruqt get a name too. The CLI's `active-users` fills in the rest.
+        """
+        warned, api_ok = set(), set()
+        key = instruqt_api.find_key()
+        team = (self.cfg.get("track") or "").split()[0].split("/")[0] if self.cfg.get("track") else None
+        invites = [invite_id(i) for i in self.cfg.get("invites") or []]
+        if not key:
+            self.hub.log("[names] No Instruqt API key, so players who didn't sign in stay unnamed. "
+                         + API_FALLBACK.format(invite="<invite id>"))
+            for invite in invites:
+                self.hub.set_names_api(invite, "There's no Instruqt API key on this computer (see instruqt_api.py).")
+        else:
+            self.hub.log("[names] Checking the Instruqt API for invite form names...")
         while not self.stopped.is_set():
             for invite in [invite_id(i) for i in self.cfg.get("invites") or []]:
+                from_api = {}
+                if key:
+                    try:
+                        from_api = instruqt_api.invite_names(invite, team, key=key)
+                    except Exception as e:  # noqa: BLE001 - a failing API must never stop the CLI names
+                        api_ok.discard(invite)
+                        self.hub.set_names_api(invite, str(e))
+                        if f"api:{invite}" not in warned:
+                            self.hub.log(f"[names] The Instruqt API didn't give names for invite {invite}: {e}. "
+                                         f"Players who didn't sign in will show as Player N. {API_FALLBACK.format(invite=invite)}")
+                            warned.add(f"api:{invite}")
+                    else:
+                        warned.discard(f"api:{invite}")
+                        self.hub.set_names_api(invite, None)
+                        if invite not in api_ok:
+                            api_ok.add(invite)
+                            self.hub.log(f"[names] Instruqt API: OK, {len(from_api)} participant"
+                                         f"{'' if len(from_api) == 1 else 's'} with a name on invite {invite}")
+                        self.hub.add_names(from_api)
                 cmd = [self.cli, "active-users", "--invite-id", invite]
                 try:
                     out = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
@@ -574,7 +632,7 @@ class Event:
                         warned.add(invite)
                     continue
                 warned.discard(invite)
-                self.hub.add_names(parse_active_users(out.stdout))
+                self.hub.add_names({pid: n for pid, n in parse_active_users(out.stdout).items() if pid not in from_api})
             self.stopped.wait(self.names_every)
 
     def stop(self):
@@ -631,7 +689,7 @@ class Manager:
             try:
                 self.reconcile()
             except Exception as e:  # noqa: BLE001 - keep serving whatever is running
-                print(f"[ctfs] {e}", flush=True)
+                print(f"{stamp()} [ctfs] {e}", flush=True)
 
 
 RECORDED = "ctf:"
@@ -895,7 +953,7 @@ def make_handler(manager):
             self.end_headers()
             q, snap = ev.hub.subscribe()
             try:
-                for kind in ("status", "auth", "config", "ctfs", "settings", "names", "pot"):
+                for kind in ("status", "auth", "namesapi", "config", "ctfs", "settings", "names", "pot"):
                     self.send_event(kind, snap[kind])
                 if snap["clock"]:
                     self.send_event("clock", snap["clock"])
