@@ -697,7 +697,18 @@
   .dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .dash-head h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
   .dash-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-  .dash-head-actions { display: flex; gap: 8px; flex: none; }
+  .dash-head-actions { display: flex; gap: 8px; flex: none; align-items: center; }
+  /* Connection badge next to Full screen. Hover or focus it to see what the server last said. */
+  .live-badge { position: relative; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: default;
+    font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); }
+  .live-badge.live { color: var(--text); border-color: var(--lime); }
+  .live-badge.error { color: var(--orange-text); border-color: var(--orange); }
+  .live-badge .live-tip { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: max-content; max-width: 420px;
+    padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--glass-solid); color: var(--text);
+    font: 13px/1.4 BrandSans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; overflow-wrap: anywhere;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+  .live-badge:hover .live-tip, .live-badge:focus .live-tip { display: block; }
 
   .dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .kpi, .dash-pot .pot-box, .dash-controls .dash-section {
@@ -1190,7 +1201,9 @@
         <h1 id="dashTitle">Operation Lighthouse</h1>
         <p id="dashSub"></p>
       </div>
-      <div class="dash-head-actions" id="dashActions"></div>
+      <div class="dash-head-actions" id="dashActions">
+        <span class="live-badge" id="dashLive" tabindex="0"><span class="dot" id="dashLiveDot"></span><span id="dashLiveText">Offline</span><span class="live-tip" id="dashLiveTip" role="tooltip">Not connected</span></span>
+      </div>
     </div>
     <div class="auth-alert" id="authAlert" role="alert" hidden>
       <span class="auth-icon">⚠</span>
@@ -2608,6 +2621,10 @@
     $('dot').className = `dot ${state}`;
     $('pillDot').className = `dot ${state}`;
     $('pillText').textContent = state === 'live' ? (replay ? 'Replay' : 'Live') : state === 'connecting' ? 'Connecting' : state === 'error' ? 'Problem' : 'Offline';
+    $('dashLive').className = `live-badge ${state}`;
+    $('dashLiveDot').className = `dot ${state}`;
+    $('dashLiveText').textContent = $('pillText').textContent;
+    $('dashLiveTip').textContent = message ? `${$('pillText').textContent}: ${message}` : $('pillText').textContent;
   }
 
   function showAuth(problems) {
@@ -3465,7 +3482,8 @@
     $('dash').hidden = false;
     const status = footer.firstElementChild;
     status.classList.add('dash-status');
-    $('dashSide').append($('secCtf'), status);
+    status.hidden = true; // the connection badge next to Full screen shows this now
+    $('dashSide').append($('secCtf'));
     $('dashActions').append($('fullscreen'), $('openPublic'));
     $('openPublic').classList.add('primary');
     $('dashPot').append($('pot'));
