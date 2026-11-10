@@ -725,8 +725,8 @@
   .dash-title { flex: 1; min-width: 0; }
   /* Cogwheel next to the Live badge: the dashboard's own settings (themes) and the less frequent CTF actions. */
   .dash-cog-wrap { position: relative; }
-  .dash-head .dash-cog, .dash-head .dash-expand { width: 34px; padding: 0; display: grid; place-items: center; }
-  .dash-cog svg, .dash-expand svg, .dash-collapse svg { width: 18px; height: 18px; }
+  .dash-head .dash-cog { width: 34px; padding: 0; display: grid; place-items: center; }
+  .dash-cog svg, .dash-collapse svg { width: 18px; height: 18px; }
   .dash-cog[aria-expanded="true"] { border-color: var(--accent-highlight); color: var(--text); }
   .dash-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 260px; padding: 12px 14px 14px;
     border: 1px solid var(--line); border-radius: 12px; background: var(--glass-solid); box-shadow: 0 12px 32px rgb(0 0 0 / .35); }
@@ -742,10 +742,22 @@
   .dash-collapse { margin-top: auto; display: flex; align-items: center; gap: 8px; background: none; border-color: transparent;
     color: var(--muted); font-weight: 600; text-align: left; }
   .dash-collapse:hover { color: var(--text); background: var(--panel-2); }
-  body.dash-collapsed .dash { grid-template-columns: minmax(0, 1fr); }
-  body.dash-collapsed .dash-side { display: none; }
-  .dash-expand[hidden] { display: none !important; }
-  .dash-head .dash-expand { flex: none; }
+  /* Hidden menu: a narrow rail keeps the five tabs, as letters, with their badges, and the button to bring it back. */
+  .dash-nav button { gap: 10px; }
+  .dash-nav .nav-ico { display: none; }
+  .dash-nav .nav-label { flex: 1; }
+  body.dash-collapsed .dash { grid-template-columns: 64px minmax(0, 1fr); }
+  body.dash-collapsed .dash-side { padding: 20px 10px; align-items: center; }
+  body.dash-collapsed .dash-side > :not(.dash-nav):not(.dash-collapse) { display: none !important; }
+  body.dash-collapsed .dash-nav { width: 100%; }
+  body.dash-collapsed .dash-nav button { position: relative; justify-content: center; padding: 0; height: 40px; }
+  body.dash-collapsed .dash-nav .nav-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+    font: 700 14px var(--mono); }
+  body.dash-collapsed .dash-nav button.on .nav-ico { background: var(--accent); color: #fff; }
+  body.dash-collapsed .nav-label { display: none; }
+  body.dash-collapsed .dash-nav .help-badge { position: absolute; top: 0; right: 2px; padding: 2px 5px; font-size: 10px; }
+  body.dash-collapsed .dash-collapse { justify-content: center; width: 100%; padding: 0; }
+  body.dash-collapsed .dash-collapse svg { transform: scaleX(-1); }
   /* Connection badge next to Full screen. Hover or focus it to see what the server last said. */
   .live-badge { position: relative; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: default;
     font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
@@ -1235,20 +1247,18 @@
       <small>Leaderboard dashboard</small>
     </div>
     <nav class="dash-nav" id="dashNav">
-      <button type="button" data-tab="overview">Overview</button>
-      <button type="button" data-tab="help">Who needs help <span class="help-badge" id="helpBadge" hidden></span></button>
-      <button type="button" data-tab="events">Event log</button>
-      <button type="button" data-tab="answers">Answers <span class="help-badge" id="answersBadge" hidden></span></button>
-      <button type="button" data-tab="sandboxes">Sandboxes <span class="help-badge" id="boxesBadge" hidden></span></button>
+      <button type="button" data-tab="overview" title="Overview"><span class="nav-ico" aria-hidden="true">O</span><span class="nav-label">Overview</span></button>
+      <button type="button" data-tab="help" title="Who needs help"><span class="nav-ico" aria-hidden="true">W</span><span class="nav-label">Who needs help</span> <span class="help-badge" id="helpBadge" hidden></span></button>
+      <button type="button" data-tab="events" title="Event log"><span class="nav-ico" aria-hidden="true">E</span><span class="nav-label">Event log</span></button>
+      <button type="button" data-tab="answers" title="Answers"><span class="nav-ico" aria-hidden="true">A</span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
+      <button type="button" data-tab="sandboxes" title="Sandboxes"><span class="nav-ico" aria-hidden="true">S</span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
     </nav>
     <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Hide menu</span></button>
+      <span class="nav-label" id="dashCollapseText">Hide menu</span></button>
   </aside>
   <div class="dash-main">
     <div class="dash-head">
-      <button type="button" class="dash-expand" id="dashExpand" title="Show the menu (M)" aria-label="Show the menu" hidden>
-        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 8l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="dash-title">
         <h1 id="dashTitle">Operation Lighthouse</h1>
         <p id="dashSub"></p>
@@ -3658,11 +3668,13 @@
   $('dashMenuCtf').addEventListener('click', e => { if (e.target.closest('button')) setDashMenu(false); });
   function setDashCollapsed(collapsed) {
     document.body.classList.toggle('dash-collapsed', collapsed);
-    $('dashExpand').hidden = !collapsed;
+    const b = $('dashCollapse');
+    b.title = collapsed ? 'Show the menu (M)' : 'Hide the menu (M)';
+    b.setAttribute('aria-label', collapsed ? 'Show the menu' : 'Hide the menu');
+    $('dashCollapseText').textContent = collapsed ? 'Show menu' : 'Hide menu';
     store.set('ctf-dash-collapsed', collapsed);
   }
-  $('dashCollapse').onclick = () => { setDashCollapsed(true); $('dashExpand').focus(); };
-  $('dashExpand').onclick = () => { setDashCollapsed(false); $('dashCollapse').focus(); };
+  $('dashCollapse').onclick = () => setDashCollapsed(!document.body.classList.contains('dash-collapsed'));
   if (view === 'dashboard') setDashCollapsed(store.get('ctf-dash-collapsed', false));
   document.addEventListener('keydown', e => {
     if (view !== 'dashboard' || e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea')) return;
