@@ -794,6 +794,12 @@
   .kpi-sub { color: var(--muted); font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #kpiClock .kpi-icon { background: rgb(246 235 97 / .12); color: var(--yellow); }
   #kpiClock.running .kpi-value { color: var(--lime); }
+  /* Play/pause on the Countdown tile, the same as Start/Pause under Session. */
+  .kpi-play { width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; line-height: 1; }
+  .kpi-play svg { width: 14px; height: 14px; fill: currentColor; }
+  .kpi-play:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .kpi-play:not(:disabled):hover { filter: brightness(1.15); }
+  #kpiClock.running .kpi-play:not(:disabled) { background: none; border-color: var(--lime); color: var(--lime); }
   #kpiClock.up .kpi-value { color: var(--orange); }
 
   .dash-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
@@ -1310,7 +1316,8 @@
         <div class="kpi-label">Players</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
       <div class="kpi" id="kpiFlags"><div class="kpi-top"><span class="kpi-icon">⚑</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
         <div class="kpi-label">Flags captured</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
-      <div class="kpi" id="kpiClock"><div class="kpi-top"><span class="kpi-icon">◷</span></div>
+      <div class="kpi" id="kpiClock"><div class="kpi-top"><span class="kpi-icon">◷</span>
+        <button type="button" class="kpi-play" id="kpiClockGo" title="Start the countdown" aria-label="Start the countdown"></button></div>
         <div class="kpi-label">Countdown</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
     </div>
     <div class="dash-body">
@@ -3003,6 +3010,19 @@
     $('clock').className = 'clock' + (!left ? ' up' : !running ? ' paused' : left <= 60000 ? ' final' : left <= 5 * 60000 ? ' low' : '');
     $('clockGo').textContent = replay ? 'Start' : running ? 'Pause' : left && left < timer.duration ? 'Resume' : 'Start';
     $('clockGo').disabled = !left || !!replay;
+    if (view === 'dashboard') {
+      const go = $('kpiClockGo'), what = $('clockGo').textContent;
+      const want = running && !replay ? 'pause' : 'play';
+      if (go.dataset.icon !== want) {
+        go.dataset.icon = want;
+        go.innerHTML = want === 'pause'
+          ? '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1.5" width="3.5" height="11" rx="1"/><rect x="8.5" y="1.5" width="3.5" height="11" rx="1"/></svg>'
+          : '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 1.8v10.4a.8.8 0 0 0 1.2.7l8.2-5.2a.8.8 0 0 0 0-1.4L4.7 1.1a.8.8 0 0 0-1.2.7z"/></svg>';
+      }
+      go.disabled = $('clockGo').disabled || !canEdit;
+      go.title = replay ? 'Fixed by the replay' : !left ? "Time's up: Reset under Session to run it again" : `${what} the countdown`;
+      go.setAttribute('aria-label', go.title);
+    }
     if (replay) {
       if (running && !left && !final.frozenAt) timeUp(timer.endsAt);
       if (final.frozenAt && clockNow() < final.frozenAt) clearFinal();
@@ -3043,6 +3063,7 @@
   };
   $('clockSet').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
   $('clockGo').onclick = toggleClock;
+  $('kpiClockGo').onclick = toggleClock;
   $('clock').onclick = toggleClock;
   $('clockReset').onclick = () => {
     if (!replay) return resetClock();
