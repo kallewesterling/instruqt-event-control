@@ -799,7 +799,11 @@
   .kpi-play svg { width: 14px; height: 14px; fill: currentColor; }
   .kpi-play:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
   .kpi-play:not(:disabled):hover { filter: brightness(1.15); }
-  #kpiClock.running .kpi-play:not(:disabled) { background: none; border-color: var(--lime); color: var(--lime); }
+  #kpiClock.running #kpiClockGo:not(:disabled) { background: none; border-color: var(--lime); color: var(--lime); }
+  .kpi-btns { display: flex; gap: 6px; }
+  .kpi-play.kpi-reset, .kpi-play.kpi-reset:not(:disabled) { background: var(--panel-2); border-color: var(--line); color: var(--text-soft); }
+  .kpi-play.kpi-reset:not(:disabled):hover { color: var(--text); border-color: currentColor; filter: none; }
+  #secSession { display: none !important; }
   #kpiClock.up .kpi-value { color: var(--orange); }
 
   .dash-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
@@ -1166,16 +1170,12 @@
       </div>
       <div class="ctf-info" id="ctfInfo"></div>
     </section>
-    <section class="dash-section" id="secSession">
-      <h3>Session</h3>
-      <div class="ctl-group">
-        <label title="Countdown length: 90 (minutes), 1:30 or 1:30:00">Time
-          <input id="clockSet" value="1:00:00" spellcheck="false">
-        </label>
-        <button id="clockGo">Start</button>
-        <button id="clockReset">Reset</button>
-        <span class="dash-clock" id="dashClock"></span>
-      </div>
+    <!-- The countdown is run from the Countdown tile on the Overview and its length set in the CTF's settings;
+         this keeps the Start button and length field the code mirrors. -->
+    <section class="dash-section" id="secSession" hidden>
+      <button id="clockGo">Start</button>
+      <input id="clockSet" value="1:00:00" spellcheck="false">
+      <span class="dash-clock" id="dashClock"></span>
     </section>
     <section class="dash-section" id="secReplay">
       <h3>Replay</h3>
@@ -1191,7 +1191,6 @@
     <section class="dash-section" id="secViews">
       <h3>Views</h3>
       <div class="ctl-group">
-        <button id="joinEdit" title="Change the join link and the survey link">Links</button>
       <select id="topN" title="How many players to show">
         <option value="split">Top 5 + overview</option>
         <option value="5">Top 5</option>
@@ -1317,7 +1316,10 @@
       <div class="kpi" id="kpiFlags"><div class="kpi-top"><span class="kpi-icon">⚑</span><svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
         <div class="kpi-label">Flags captured</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
       <div class="kpi" id="kpiClock"><div class="kpi-top"><span class="kpi-icon">◷</span>
-        <button type="button" class="kpi-play" id="kpiClockGo" title="Start the countdown" aria-label="Start the countdown"></button></div>
+        <span class="kpi-btns">
+          <button type="button" class="kpi-play kpi-reset" id="clockReset" title="Reset the countdown" aria-label="Reset the countdown">
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M2.3 7a4.7 4.7 0 1 0 1.4-3.3M2.2 1.6v2.6h2.6"/></svg></button>
+          <button type="button" class="kpi-play" id="kpiClockGo" title="Start the countdown" aria-label="Start the countdown"></button></span></div>
         <div class="kpi-label">Countdown</div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
     </div>
     <div class="dash-body">
@@ -1425,6 +1427,8 @@
       <label title="Pick up an event that's already running by starting before it began">Log starts
         <input name="since" placeholder="4h, 90m, or 2026-11-12T13:00:00+00:00">
         <span class="field-hint">Now: <button type="button" class="now-time" id="sinceNow" title="Use this time"></button></span></label>
+      <label>Countdown length <input name="countdownLength" placeholder="1:00:00" spellcheck="false">
+        <span class="field-hint">90 (minutes), 1:30 or 1:30:00. Saving a different length resets the countdown.</span></label>
       <label>Invites, for player names <input name="invites" placeholder="invite IDs or links, separated by spaces"></label>
       <label class="check"><input type="checkbox" name="streaming"> Stream and record this event</label>
     </fieldset>
@@ -3517,7 +3521,6 @@
     store.set(`ctf-link-${shownCard}`, links[shownCard]);
     updateCard(true);
   };
-  $('joinEdit').onclick = editLinks;
   const tickCard = force => { updateCard(force); renderCardNext(); };
   tickCard();
   setInterval(tickCard, 1000);
@@ -3560,12 +3563,12 @@
     document.body.classList.add('replay');
     $('recBadge').hidden = false;
     $('recBadge').textContent = `Replay of a recording · ${new Date(replay.range[0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-    for (const id of ['clockSet', 'clockGo', 'joinEdit', 'load', 'partnerEdit', 'partnerTile']) {
+    for (const id of ['clockSet', 'clockGo', 'load', 'partnerEdit', 'partnerTile']) {
       $(id).disabled = true;
       $(id).title = 'Fixed by the replay';
     }
-    $('clockReset').textContent = 'Restart replay';
     $('clockReset').title = 'Play the replay again from the beginning';
+    $('clockReset').setAttribute('aria-label', $('clockReset').title);
     $('clock').title = 'The countdown follows the replay. Click or press Space to pause or play it.';
     $('scrub').hidden = false;
     $('join').title = $('partner').title = '';
@@ -3769,6 +3772,7 @@
     F.streaming.checked = !!c.streaming;
     F.speed.value = c.speed ?? 0;
     F.minutes.value = c.minutes ?? 60;
+    F.countdownLength.value = fmtClock(isNew ? 60 * 60000 : timer.duration);
     F.potEnabled.checked = !!c.pot?.enabled;
     F.potStart.value = c.pot?.start ?? '';
     F.potGold.value = c.pot?.gold ?? '';
@@ -3806,6 +3810,12 @@
         .map(([name, role = '', image = '']) => ({ name, role, image }))
     };
     const newLinks = { join: F.linkJoin.value.trim(), survey: F.linkSurvey.value.trim() };
+    // The countdown's length belongs to this CTF's run, so it is set here (replays take theirs from Countdown minutes).
+    const lengthMs = F.mode.value === 'live' ? parseDuration(F.countdownLength.value) : null;
+    if (F.mode.value === 'live' && !lengthMs) {
+      $('ctfFormError').textContent = 'Countdown length: use minutes (90), 1:30 or 1:30:00.';
+      return;
+    }
     try {
       if (formIsNew) {
         const res = await post('/api/ctfs', { slug: F.slug.value.trim().toLowerCase(), config });
@@ -3814,6 +3824,7 @@
         await post(base + 'setting', { key: 'ctf-display', value: display });
         await post(base + 'setting', { key: 'ctf-include-staff', value: F.includeStaff.checked });
         for (const [k, v] of Object.entries(newLinks)) await post(base + 'setting', { key: `ctf-link-${k}`, value: v });
+        if (lengthMs) await post(base + 'setting', { key: 'ctf-timer', value: { duration: lengthMs, left: lengthMs } });
         location.href = base + '?view=dashboard';
         return;
       }
@@ -3824,6 +3835,7 @@
       render();
       for (const [k, v] of Object.entries(newLinks)) { links[k] = v; store.set(`ctf-link-${k}`, v); }
       updateCard(true);
+      if (lengthMs && lengthMs !== timer.duration && !replay) resetClock(lengthMs);
       await saving;
       await saveConfig(config);
       $('ctfDialog').close();
