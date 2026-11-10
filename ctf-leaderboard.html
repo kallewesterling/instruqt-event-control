@@ -751,7 +751,12 @@
   .dash-nav .nav-label { flex: 1; }
   body.dash-collapsed .dash { grid-template-columns: 64px minmax(0, 1fr); }
   body.dash-collapsed .dash-side { padding: 20px 10px; align-items: center; }
-  body.dash-collapsed .dash-side > :not(.dash-nav):not(.dash-collapse) { display: none !important; }
+  body.dash-collapsed .dash-side > :not(.dash-nav):not(.dash-collapse):not(.rail-mark) { display: none !important; }
+  /* The logo mark heads the rail. It's only a mark, not a button. */
+  .rail-mark { display: none; }
+  body.dash-collapsed .rail-mark { display: grid; place-items: center; width: 100%; padding: 2px 0 12px; margin-bottom: 2px;
+    border-bottom: 1px solid var(--line); color: var(--text); pointer-events: none; user-select: none; }
+  body.dash-collapsed .rail-mark svg { width: 28px; height: 28px; }
   body.dash-collapsed .dash-nav { width: 100%; }
   body.dash-collapsed .dash-nav button { position: relative; justify-content: center; padding: 0; height: 40px; }
   body.dash-collapsed .dash-nav .nav-ico { width: 32px; height: 32px; border-radius: 8px; }
@@ -760,6 +765,17 @@
   body.dash-collapsed .dash-nav .help-badge { position: absolute; top: 0; right: 2px; padding: 2px 5px; font-size: 10px; }
   body.dash-collapsed .dash-collapse { justify-content: center; width: 100%; padding: 0; }
   body.dash-collapsed .dash-collapse svg { transform: scaleX(-1); }
+  /* With the menu hidden, hovering or focusing a tab shows its name straight away, beside the rail. */
+  body.dash-collapsed .dash-side { overflow: visible; position: relative; z-index: 20; }
+  body.dash-collapsed .dash-nav button::after, body.dash-collapsed .dash-collapse::after {
+    content: attr(data-label); position: absolute; left: calc(100% + 12px); top: 50%; transform: translate(-4px, -50%);
+    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--glass-solid); color: var(--text);
+    font: 600 13px/1.2 BrandSans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap;
+    box-shadow: 0 6px 18px rgb(0 0 0 / .3); opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; z-index: 30; }
+  body.dash-collapsed .dash-nav button:hover::after, body.dash-collapsed .dash-nav button:focus-visible::after,
+  body.dash-collapsed .dash-collapse:hover::after, body.dash-collapsed .dash-collapse:focus-visible::after {
+    opacity: 1; transform: translate(0, -50%); }
+  body.dash-collapsed .dash-collapse { position: relative; }
   /* Connection badge next to Full screen. Hover or focus it to see what the server last said. */
   .live-badge { position: relative; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: default;
     font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
@@ -1307,17 +1323,18 @@
 </footer>
 <div class="dash" id="dash" hidden>
   <aside class="dash-side" id="dashSide">
+    <div class="rail-mark" aria-hidden="true"><svg viewBox="-1 -1 23 21"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M17.06 10.832a6.7 6.7 0 0 0 .251-1.861c0-4.22-3.476-8.971-6.95-8.971C6.89 0 3.413 4.75 3.413 8.97c0 .92.165 1.74.46 2.458l-2.088-.118c-.85-.048-1.633.56-1.5 1.405.05.327.149.663.324.952-.59.417-.832 1.184-.354 1.786.481.603 1.187 1.159 2.156 1.159 1.05 0 1.683-.273 2.067-.615q.041.226.177.436c.472.718 1.253 1.509 2.407 1.509 1.965 0 2.184-1.239 2.294-1.86l.024-.134 1.313-.659 1.313.66.024.133c.11.621.33 1.86 2.294 1.86 1.154 0 1.936-.79 2.407-1.51a1 1 0 0 0 .052-.085c.37.16.86.265 1.51.265.968 0 1.674-.556 2.155-1.16.588-.739.088-1.729-.811-2.01l-.298-.094c.873-.454 1.002-1.31.908-2.062-.105-.848-1.026-1.214-1.83-.932zm-6.367 4.445h-.002z"/></svg></div>
     <div class="dash-brand" id="dashBrand">
       <img src="assets/org-logo.svg" alt="Logo">
       <small>Leaderboard dashboard</small>
     </div>
     <nav class="dash-nav" id="dashNav">
-      <button type="button" data-tab="overview" title="Overview"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="3" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="11" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="11" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Overview</span></button>
-      <button type="button" data-tab="help" title="Who needs help"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5l2.9 2.9M15 5l-2.9 2.9M5 15l2.9-2.9M15 15l-2.9-2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Who needs help</span> <span class="help-badge" id="helpBadge" hidden></span></button>
-      <button type="button" data-tab="events" title="Event log"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 5h10M7 10h10M7 15h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3.6" cy="5" r=".9" fill="currentColor"/><circle cx="3.6" cy="10" r=".9" fill="currentColor"/><circle cx="3.6" cy="15" r=".9" fill="currentColor"/></svg></span><span class="nav-label">Event log</span></button>
-      <button type="button" data-tab="answers" title="Answers"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 9.2l1.8 1.8L13 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
-      <button type="button" data-tab="sandboxes" title="Sandboxes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5l7 3.8v7.4l-7 3.8-7-3.8V6.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.3l7 3.8 7-3.8M10 10.1v7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
-      <button type="button" data-tab="logs" title="Instruqt logs, as they arrive"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8l2.5 2L6 12M10.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Logs</span></button>
+      <button type="button" data-tab="overview" title="Overview" data-label="Overview"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="3" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="11" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="11" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Overview</span></button>
+      <button type="button" data-tab="help" title="Who needs help" data-label="Who needs help"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5l2.9 2.9M15 5l-2.9 2.9M5 15l2.9-2.9M15 15l-2.9-2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Who needs help</span> <span class="help-badge" id="helpBadge" hidden></span></button>
+      <button type="button" data-tab="events" title="Event log" data-label="Event log"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 5h10M7 10h10M7 15h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="3.6" cy="5" r=".9" fill="currentColor"/><circle cx="3.6" cy="10" r=".9" fill="currentColor"/><circle cx="3.6" cy="15" r=".9" fill="currentColor"/></svg></span><span class="nav-label">Event log</span></button>
+      <button type="button" data-tab="answers" title="Answers" data-label="Answers"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 9.2l1.8 1.8L13 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
+      <button type="button" data-tab="sandboxes" title="Sandboxes" data-label="Sandboxes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5l7 3.8v7.4l-7 3.8-7-3.8V6.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.3l7 3.8 7-3.8M10 10.1v7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
+      <button type="button" data-tab="logs" title="Instruqt logs, as they arrive" data-label="Logs"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8l2.5 2L6 12M10.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Logs</span></button>
     </nav>
     <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -3960,7 +3977,11 @@
     b.title = collapsed ? 'Show the menu (M)' : 'Hide the menu (M)';
     b.setAttribute('aria-label', collapsed ? 'Show the menu' : 'Hide the menu');
     $('dashCollapseText').textContent = collapsed ? 'Show menu' : 'Hide menu';
+    b.dataset.label = 'Show menu (M)';
     store.set('ctf-dash-collapsed', collapsed);
+    // In the rail the quick popup names each tab, so the slower native tooltip is taken off while it's there.
+    $('dashNav').querySelectorAll('button').forEach(t => { if (collapsed) t.removeAttribute('title'); else t.title = t.dataset.label; });
+    if (collapsed) b.removeAttribute('title');
   }
   $('dashCollapse').onclick = () => setDashCollapsed(!document.body.classList.contains('dash-collapsed'));
   if (view === 'dashboard') setDashCollapsed(store.get('ctf-dash-collapsed', false));
