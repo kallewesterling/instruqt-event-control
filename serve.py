@@ -449,14 +449,18 @@ def resolve(path):
 class Event:
     """One CTF being served: its hub, and whatever feeds it, a live log stream or a replay."""
 
-    def __init__(self, ctf, cli, record, names_every):
+    def __init__(self, ctf, cli, record, names_every, play=False):
         self.slug, self.cli, self.names_every = ctf["slug"], cli, names_every
         self.stopped = threading.Event()
         self.procs, self.replayer = {}, None
         self.tracks = ctfdb.tracks(ctf)
         self.hub = Hub(ctf, record=record and ctf["mode"] == "live")
         if ctf["mode"] == "replay":
-            self.start_replay(ctf)
+            # A replay waits, empty, until someone asks for it: Replay under Recorded runs, or the page's own controls.
+            if play:
+                self.start_replay(ctf)
+            else:
+                self.hub.set_status("idle", "Replay not started. Click Replay under Recorded runs to play it.")
         else:
             for track in self.tracks:
                 threading.Thread(target=self.stream, args=(track,), daemon=True).start()
@@ -500,6 +504,13 @@ class Event:
         self.replayer = Replay(self.hub, ctfdb.load_log(source), f"the recording of {source}", ctf["speed"],
                                countdown, minutes)
         threading.Thread(target=self.replayer.run, daemon=True).start()
+
+    def play(self):
+        """Start the replay, or start it over if it is already playing."""
+        if self.replayer:
+            self.replayer.command("restart")
+        else:
+            self.start_replay(self.cfg)
 
     def apply(self, ctf):
         """Take on settings that don't need a new stream: titles, the pot, invites, streaming on or off."""
@@ -644,19 +655,44 @@ class Event:
 
 
 class Manager:
-    """Keeps one Event per CTF in the database, starting, changing and stopping them as the database changes."""
+    """Keeps one Event per CTF in the database, starting, changing and stopping them as the database changes.
 
-    def __init__(self, cli, record, names_every):
+    Live CTFs start with the server, so nothing that happens while no page is open is missed. A replay is only set up
+    when one of its pages is opened, and only plays when asked to (Replay under Recorded runs, or the page's own
+    controls), so the saved runs don't all play back every time the server starts. A replay named on the command
+    line (--replay) is the exception: asking for it there counts as asking it to play.
+    """
+
+    def __init__(self, cli, record, names_every, play=()):
         self.cli, self.record, self.names_every = cli, record, names_every
+        self.play = set(play)  # replays to play as soon as they are set up
         self.events = {}
         self.lock = threading.Lock()
 
     def get(self, slug):
         with self.lock:
-            return self.events.get(slug)
+            ev = self.events.get(slug)
+            if ev:
+                return ev
+            c = ctfdb.get_ctf(slug)
+            if not c or c.get("archived") or c["mode"] != "replay":
+                return None
+            ev = self.events[slug] = self.start(c)
+        ev.hub.set_ctfs(self.summary())
+        ev.hub.refresh_pot()
+        return ev
 
-    def start(self, ctf):
-        ev = Event(ctf, self.cli, self.record, self.names_every)
+    @staticmethod
+    def summary(ctfs=None):
+        ctfs = ctfs if ctfs is not None else ctfdb.list_ctfs(include_archived=False)
+        return [{"slug": c["slug"], "title": c["title"], "mode": c["mode"],
+                 "streaming": c["streaming"], "created": c["created"]} for c in ctfs]
+
+    def start(self, ctf, play=None):
+        if play is None:
+            play = ctf["slug"] in self.play
+            self.play.discard(ctf["slug"])
+        ev = Event(ctf, self.cli, self.record, self.names_every, play=play)
         ev.hub.log(f"{ctf['mode']}: {ctf['title']}")
         return ev
 
@@ -670,14 +706,15 @@ class Manager:
                     del self.events[slug]
                 elif any(c[k] != ev.cfg[k] for k in RESTART_KEYS):
                     ev.stop()
-                    self.events[slug] = self.start(c)
+                    # A replay that was playing plays its new settings; one that was waiting keeps waiting.
+                    self.events[slug] = self.start(c, play=bool(ev.replayer) or None)
                 else:
                     ev.apply(c)
             for slug, c in ctfs.items():
-                if slug not in self.events:
+                # Replays wait for someone to open them (see get), unless asked for on the command line.
+                if slug not in self.events and (c["mode"] != "replay" or slug in self.play):
                     self.events[slug] = self.start(c)
-            summary = [{"slug": c["slug"], "title": c["title"], "mode": c["mode"],
-                        "streaming": c["streaming"], "created": c["created"]} for c in ctfs.values()]
+            summary = self.summary(list(ctfs.values()))
             events = list(self.events.values())
         for ev in events:
             ev.hub.set_ctfs(summary)
@@ -907,16 +944,19 @@ def make_handler(manager):
                     ctf = start_run_replay(m.group(1))
                     manager.reconcile()
                     ev = manager.get(ctf["slug"])
-                    if ev and ev.replayer:
-                        ev.replayer.command("restart")
+                    if ev:
+                        ev.play()
                     return self.json_reply(ctf)
                 ev = manager.get(slug) if slug else None
                 if not ev:
                     return self.reply(404, "There is no running CTF by that name.")
                 if rest == "/replay":
-                    if not ev.replayer:
+                    if ev.cfg["mode"] != "replay":
                         raise ValueError("This CTF isn't a replay.")
-                    ev.replayer.command(body.get("action"), body.get("at"))
+                    if not ev.replayer:
+                        ev.play()  # its own Play or Restart button starts a replay that is still waiting
+                    if ev.replayer and body.get("action") not in ("play", "restart"):
+                        ev.replayer.command(body.get("action"), body.get("at"))
                     return self.reply(204)
                 if rest == "/pot":
                     return self.json_reply(pot_action(ev, body))
@@ -1150,7 +1190,7 @@ def main():
         raise SystemExit(f"Can't listen on port {args.port} ({e.strerror}). Stop what is using it, or try another --port.")
 
     try:
-        define_ctf(args)
+        named = define_ctf(args)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
     if not ctfdb.list_ctfs():
@@ -1158,7 +1198,8 @@ def main():
         print(f"Added a live CTF, lighthouse, streaming the last 4 hours of the default track. "
               f"Change it in the dashboard or with ctf.py.", flush=True)
 
-    manager = Manager(args.cli, not args.no_record, args.names_every)
+    manager = Manager(args.cli, not args.no_record, args.names_every,
+                      play=[named] if args.replay and named else [])
     server.RequestHandlerClass = make_handler(manager)
     manager.reconcile()
     threading.Thread(target=manager.run, daemon=True).start()
@@ -1167,7 +1208,8 @@ def main():
     url = f"http://localhost:{args.port}/"
     print(f"Database: {ctfdb.DB_PATH}", flush=True)
     for c in ctfdb.list_ctfs(include_archived=False):
-        print(f"  {c['slug']:<22} {url}c/{c['slug']}/   (dashboard: ?view=dashboard)", flush=True)
+        note = "   replay, plays when you click Replay" if c["mode"] == "replay" and not (args.replay and named == c["slug"]) else ""
+        print(f"  {c['slug']:<22} {url}c/{c['slug']}/   (dashboard: ?view=dashboard){note}", flush=True)
     print(f"Leaderboard running at {url}  (Ctrl+C to stop)", flush=True)
     if not args.no_open:
         threading.Timer(0.5, webbrowser.open, (url,)).start()

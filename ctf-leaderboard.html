@@ -3883,26 +3883,37 @@
   $('potUndo').onclick = () => potAction('undo');
   $('potToggle').onclick = () => potAction('toggle', { enabled: potState.enabled === false });
 
-  // Every run recorded in the database. Replaying one opens it as its own CTF in a new tab; this board carries on.
+  // The runs recorded for this CTF (or, on a replay, the run it plays back). Replaying one opens it as its own CTF
+  // in a new tab and starts it playing; this board carries on. Replays only ever play from here or their own controls.
   const fmtRunDate = t => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   async function loadRuns() {
     if (!BOOT || view !== 'dashboard') return;
     let runs;
     try { runs = await (await fetch('/api/runs')).json(); } catch { return; }
-    $('secRuns').hidden = false;
+    runs = runs.filter(r => r.slug === BOOT.slug || r.replay === BOOT.slug);
+    $('secRuns').hidden = !runs.length;
     $('runList').innerHTML = runs.map(r => `
       <li class="${r.slug === BOOT.slug ? 'here' : ''}">
         <span class="run-title" title="${esc(r.slug)}">${esc(r.title)}${r.subtitle ? ` · ${esc(r.subtitle)}` : ''}</span>
         <span class="run-meta">${esc(fmtRunDate(r.first))} · ${fmtDuration(r.minutes * 60) || 'under a minute'} · ` +
           `${r.players} player${r.players === 1 ? '' : 's'} · ${r.flags} flag${r.flags === 1 ? '' : 's'}${r.streaming ? ' · still recording' : ''}</span>
         <button type="button" data-run="${esc(r.slug)}" data-title="${esc(r.title)}" data-date="${esc(fmtRunDate(r.first))}" data-target="${esc(r.replay)}"
-          title="Open a replay of this run as its own CTF, ${esc(r.replay)}">${r.replay_exists ? 'Replay again' : 'Replay'}</button>
+          title="${r.replay === BOOT.slug ? 'Play this replay from the start' : `Open a replay of this run as its own CTF, ${esc(r.replay)}`}">${r.replay === BOOT.slug ? 'Replay from start' : r.replay_exists ? 'Replay again' : 'Replay'}</button>
       </li>`).join('');
   }
   $('runList').onclick = async e => {
     const b = e.target.closest('[data-run]');
     if (!b) return;
     const { run, title, date, target } = b.dataset;
+    // On the replay itself, Replay just starts it here.
+    if (target === BOOT.slug) {
+      try {
+        const res = await post(`/api/runs/${encodeURIComponent(run)}/replay`, {});
+        if (!res.ok) throw new Error(await res.text());
+        location.reload();
+      } catch (err) { setStatus('error', `Couldn't start the replay: ${err.message}`); }
+      return;
+    }
     if (!confirm(`Replay "${title}" from ${date}?\n\nIt opens in a new tab as its own CTF, ${target}, marked as a recording. ` +
       `This board isn't touched and keeps running.`)) return;
     const tab = window.open('', '_blank');
