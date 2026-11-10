@@ -72,6 +72,105 @@
     --orange-text: #7a2400; --struggle-text: #7a3c00; --glow-opacity: 0;
     --dot-color: #6d6d6d; --dot-fill: #000; --dots-opacity: .45;
   }
+  /* Extra themes: Ink is a plain
+     light and dark mode; Fuchsia and Aqua are tone-on-tone themes; Accent core is the colour drench.
+     Status colours are a tertiary palette: Lime, Amber, Solar, Orange (the 800/900 shades on light). */
+  :root[data-theme="ink-dark"] {
+    --bg: #0D161C; --dash-bg: #060C10; --table-head: #192228; --text: #fff;
+    --muted: rgb(231 232 232 / .7); --text-soft: rgb(231 232 232 / .86); --text-faint: rgb(231 232 232 / .56); --line: rgb(231 232 232 / .22);
+    --line-soft: rgb(231 232 232 / .11); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1); --surface: rgb(255 255 255 / .05);
+    --surface-soft: rgb(255 255 255 / .03); --glass: rgb(13 22 28 / .6); --glass-solid: rgb(25 34 40 / .94); --chrome: rgb(6 12 16 / .85);
+    --code-bg: rgb(0 0 0 / .3); --accent: #6226FB; --accent-highlight: #C0A8FD; --gray: #D0D2D3;
+    --glow-opacity: .35; --dot-color: #7A7E81; --dot-fill: #D0D2D3; --dots-opacity: .9;
+    --ok: #04BD13; --warn: #F8C222; --bad: #FD3964; --bad-soft: #FCE0E0;
+    --pink: #FD2BF2; --lime: #04BD13; --yellow: #F8C222; --orange: #F85722;
+    --red: #FD3964; --fuchsia: #FD2BF2; --cyan: #2BBAFD; --orange-text: #FAEAE5;
+    --struggle-text: #F8C222;
+  }
+  :root[data-theme="ink-light"] {
+    --bg: #FFFFFF; --dash-bg: #FBFBFF; --table-head: #E7E8E8; --text: #0D161C;
+    --muted: rgb(13 22 28 / .68); --text-soft: rgb(13 22 28 / .85); --text-faint: rgb(13 22 28 / .56); --line: rgb(13 22 28 / .18);
+    --line-soft: rgb(13 22 28 / .09); --panel: rgb(13 22 28 / .03); --panel-2: rgb(13 22 28 / .07); --surface: rgb(255 255 255 / .8);
+    --surface-soft: rgb(255 255 255 / .55); --glass: rgb(255 255 255 / .84); --glass-solid: rgb(255 255 255 / .96); --chrome: rgb(255 255 255 / .92);
+    --code-bg: rgb(13 22 28 / .07); --accent: #6226FB; --accent-highlight: #4104DD; --gray: #565C60;
+    --glow-opacity: .12; --dot-color: #9EA2A4; --dot-fill: #565C60; --dots-opacity: .45;
+    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
+    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
+    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
+    --struggle-text: #65220B;
+  }
+  :root[data-theme="fuchsia-dark"] {
+    --bg: #480044; --dash-bg: #360033; --table-head: #5E0059; --text: #fff;
+    --muted: rgb(253 223 252 / .7); --text-soft: rgb(253 223 252 / .86); --text-faint: rgb(253 223 252 / .56); --line: rgb(253 223 252 / .22);
+    --line-soft: rgb(253 223 252 / .11); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1); --surface: rgb(255 255 255 / .05);
+    --surface-soft: rgb(255 255 255 / .03); --glass: rgb(72 0 68 / .6); --glass-solid: rgb(60 0 57 / .94); --chrome: rgb(54 0 51 / .86);
+    --code-bg: rgb(0 0 0 / .3); --accent: #6226FB; --accent-highlight: #FDDFFC; --gray: #D0D2D3;
+    --glow-opacity: .35; --dot-color: #C64BBF; --dot-fill: #FDDFFC; --dots-opacity: .9;
+    --ok: #04BD13; --warn: #F8C222; --bad: #FD3964; --bad-soft: #FCE0E0;
+    --pink: #FD2BF2; --lime: #04BD13; --yellow: #F8C222; --orange: #F85722;
+    --red: #FD3964; --fuchsia: #FD2BF2; --cyan: #2BBAFD; --orange-text: #FAEAE5;
+    --struggle-text: #F8C222;
+  }
+  :root[data-theme="fuchsia-light"] {
+    --bg: #FEF5FE; --dash-bg: #FEF5FE; --table-head: #FDDFFC; --text: #480044;
+    --muted: rgb(72 0 68 / .68); --text-soft: rgb(72 0 68 / .85); --text-faint: rgb(72 0 68 / .56); --line: rgb(72 0 68 / .18);
+    --line-soft: rgb(72 0 68 / .09); --panel: rgb(72 0 68 / .03); --panel-2: rgb(72 0 68 / .07); --surface: rgb(255 255 255 / .8);
+    --surface-soft: rgb(255 255 255 / .55); --glass: rgb(254 245 254 / .86); --glass-solid: rgb(254 245 254 / .96); --chrome: rgb(255 255 255 / .92);
+    --code-bg: rgb(72 0 68 / .07); --accent: #6226FB; --accent-highlight: #A10099; --gray: #565C60;
+    --glow-opacity: .12; --dot-color: #E89AE3; --dot-fill: #A10099; --dots-opacity: .45;
+    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
+    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
+    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
+    --struggle-text: #65220B;
+  }
+  :root[data-theme="aqua-dark"] {
+    --bg: #003247; --dash-bg: #00283A; --table-head: #004260; --text: #fff;
+    --muted: rgb(223 244 254 / .7); --text-soft: rgb(223 244 254 / .86); --text-faint: rgb(223 244 254 / .56); --line: rgb(223 244 254 / .22);
+    --line-soft: rgb(223 244 254 / .11); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1); --surface: rgb(255 255 255 / .05);
+    --surface-soft: rgb(255 255 255 / .03); --glass: rgb(0 50 71 / .6); --glass-solid: rgb(0 42 60 / .94); --chrome: rgb(0 40 58 / .86);
+    --code-bg: rgb(0 0 0 / .3); --accent: #6226FB; --accent-highlight: #DFF4FE; --gray: #D0D2D3;
+    --glow-opacity: .35; --dot-color: #2B8FC2; --dot-fill: #DFF4FE; --dots-opacity: .9;
+    --ok: #04BD13; --warn: #F8C222; --bad: #FD3964; --bad-soft: #FCE0E0;
+    --pink: #FD2BF2; --lime: #04BD13; --yellow: #F8C222; --orange: #F85722;
+    --red: #FD3964; --fuchsia: #FD2BF2; --cyan: #2BBAFD; --orange-text: #FAEAE5;
+    --struggle-text: #F8C222;
+  }
+  :root[data-theme="aqua-light"] {
+    --bg: #F5FCFF; --dash-bg: #F5FCFF; --table-head: #DFF4FE; --text: #003247;
+    --muted: rgb(0 50 71 / .68); --text-soft: rgb(0 50 71 / .85); --text-faint: rgb(0 50 71 / .56); --line: rgb(0 50 71 / .18);
+    --line-soft: rgb(0 50 71 / .09); --panel: rgb(0 50 71 / .03); --panel-2: rgb(0 50 71 / .07); --surface: rgb(255 255 255 / .8);
+    --surface-soft: rgb(255 255 255 / .55); --glass: rgb(245 252 255 / .86); --glass-solid: rgb(245 252 255 / .96); --chrome: rgb(255 255 255 / .92);
+    --code-bg: rgb(0 50 71 / .07); --accent: #6226FB; --accent-highlight: #006A97; --gray: #565C60;
+    --glow-opacity: .12; --dot-color: #8FD2F2; --dot-fill: #006A97; --dots-opacity: .45;
+    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
+    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
+    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
+    --struggle-text: #65220B;
+  }
+  :root[data-theme="accent-core-dark"] {
+    --bg: #6226FB; --dash-bg: #5A1FEA; --table-head: #4104DD; --text: #fff;
+    --muted: rgb(241 236 254 / .82); --text-soft: rgb(241 236 254 / .86); --text-faint: rgb(241 236 254 / .56); --line: rgb(255 255 255 / .3);
+    --line-soft: rgb(255 255 255 / .16); --panel: rgb(20 0 61 / .16); --panel-2: rgb(20 0 61 / .26); --surface: rgb(20 0 61 / .16);
+    --surface-soft: rgb(20 0 61 / .1); --glass: rgb(50 0 175 / .42); --glass-solid: rgb(65 4 221 / .94); --chrome: rgb(50 0 175 / .6);
+    --code-bg: rgb(0 0 0 / .3); --accent: #14003D; --accent-highlight: #F1ECFE; --gray: #D0D2D3;
+    --glow-opacity: .25; --dot-color: #9D7AF6; --dot-fill: #FFFFFF; --dots-opacity: .7;
+    --ok: #B5FFBB; --warn: #F8C222; --bad: #FFD3DC; --bad-soft: #FFD3DC;
+    --pink: #FDDFFC; --lime: #B5FFBB; --yellow: #F8C222; --orange: #FAEAE5;
+    --red: #FFD3DC; --fuchsia: #FDDFFC; --cyan: #DFF4FE; --orange-text: #FAEAE5;
+    --struggle-text: #F8C222;
+  }
+  :root[data-theme="accent-core-light"] {
+    --bg: #C8B6F6; --dash-bg: #C0A8FD; --table-head: #B39CF3; --text: #14003D;
+    --muted: rgb(20 0 61 / .68); --text-soft: rgb(20 0 61 / .85); --text-faint: rgb(20 0 61 / .56); --line: rgb(20 0 61 / .18);
+    --line-soft: rgb(20 0 61 / .09); --panel: rgb(20 0 61 / .03); --panel-2: rgb(20 0 61 / .07); --surface: rgb(255 255 255 / .45);
+    --surface-soft: rgb(255 255 255 / .3); --glass: rgb(241 236 254 / .7); --glass-solid: rgb(241 236 254 / .94); --chrome: rgb(241 236 254 / .9);
+    --code-bg: rgb(20 0 61 / .07); --accent: #6226FB; --accent-highlight: #3200AF; --gray: #565C60;
+    --glow-opacity: .12; --dot-color: #6226FB; --dot-fill: #3200AF; --dots-opacity: .35;
+    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
+    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
+    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
+    --struggle-text: #65220B;
+  }
   .glow { opacity: var(--glow-opacity); }
   #dots { opacity: var(--dots-opacity); }
   /* Prowlers redraw the field every frame. A backdrop blur on top of it would be recomputed every frame too,
@@ -435,6 +534,8 @@
   }
   .chip.on { background: var(--fuchsia); color: #fff; box-shadow: 0 0 10px rgb(253 43 242 / .45); }
   .chip.part { background: rgb(253 43 242 / .45); color: #fff; }
+  /* Accent core drenches the board, so the earned chips go pale and need dark letters. */
+  :root[data-theme="accent-core-dark"] .chip.on { color: #14003D; }
   .chip sub { font-size: 9px; line-height: 1; margin: 5px 0 0 1px; opacity: .9; }
   .chip:has(sub) { display: flex; align-items: center; justify-content: center; width: auto; min-width: 22px; padding: 0 5px; }
   /* Smallest image in the room: a crown over the A chip. */
@@ -1051,12 +1152,20 @@
       <div class="theme-pick" title="The dashboard's theme, in this browser only"><span>Dashboard</span>
         <select id="themePick" aria-label="Dashboard theme">
           <option value="classic">Classic</option>
+          <option value="ink">Ink</option>
+          <option value="accent-core">Accent core</option>
+          <option value="fuchsia">Fuchsia</option>
+          <option value="aqua">Aqua</option>
           <option value="high-contrast">High contrast</option>
         </select>
         <button type="button" class="mode-switch" id="themeMode" role="switch" aria-checked="false" aria-label="Dashboard light mode"></button></div>
       <div class="theme-pick" title="The board's theme, for every screen showing this CTF's board. Add ?theme=… to one screen's address to pin it instead."><span>Board</span>
         <select id="boardThemePick" aria-label="Board theme">
           <option value="classic">Classic</option>
+          <option value="ink">Ink</option>
+          <option value="accent-core">Accent core</option>
+          <option value="fuchsia">Fuchsia</option>
+          <option value="aqua">Aqua</option>
           <option value="high-contrast">High contrast</option>
         </select>
         <button type="button" class="mode-switch" id="boardThemeMode" role="switch" aria-checked="false" aria-label="Board light mode"></button></div>
@@ -1349,7 +1458,7 @@
   // is a setting of the CTF, so every screen showing the board follows it live, including one on another
   // computer. Both are set from the dashboard's sidebar. ?theme= in an address wins over either, to pin
   // one screen. The colour tokens are on :root in the stylesheet.
-  const FAMILIES = ['classic', 'high-contrast'];
+  const FAMILIES = ['classic', 'ink', 'accent-core', 'fuchsia', 'aqua', 'high-contrast'];
   const normTheme = t => {
     if (t === 'high-contrast') t = 'high-contrast-dark';  // the name before light mode existed
     const m = String(t || '').match(/^(.*)-(dark|light)$/);

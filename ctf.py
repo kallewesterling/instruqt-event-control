@@ -187,7 +187,7 @@ def main():
     sc.add_argument("--team", action="append", metavar="NAME|ROLE|IMAGE",
                     help="one team member, repeatable; replaces the whole team (role and image are optional)")
     sc.add_argument("--team-label", help='the label beside the team, "|" for a line break, like "Ask us|for help"')
-    sc.add_argument("--board-theme", choices=("classic-dark", "classic-light", "high-contrast-dark", "high-contrast-light"),
+    sc.add_argument("--board-theme", choices=[f"{f}-{m}" for f in ("classic", "ink", "accent-core", "fuchsia", "aqua", "high-contrast") for m in ("dark", "light")],
                     help="the board's theme, for every screen showing it (the dashboard's own is set in the browser)")
     sc.add_argument("--hide", action="append", metavar="PARTICIPANT_ID", help="hide a player from the board (repeatable)")
     sc.add_argument("--unhide", action="append", metavar="PARTICIPANT_ID", help="show a hidden player again (repeatable)")
