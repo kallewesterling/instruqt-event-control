@@ -688,7 +688,7 @@
   .dash-side .dash-section { min-width: 0; padding: 0; border: 0; background: none; gap: 10px; }
   .dash-side .ctl-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .dash-side #ctfSelect { grid-column: 1 / -1; min-width: 0; width: 100%; }
-  .dash-side #ctfStream { grid-column: 1 / -1; }
+  .dash-side #ctfEdit { grid-column: 1 / -1; }
   .dash-side .ctf-info { line-height: 1.5; }
   .dash-status .tip { display: none; }
   .dash-pot .pot-amount { font-size: 26px; }
@@ -704,6 +704,30 @@
   .dash-head h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
   .dash-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
   .dash-head-actions { display: flex; gap: 8px; flex: none; align-items: center; }
+  .dash-title { flex: 1; min-width: 0; }
+  /* Cogwheel next to the Live badge: the dashboard's own settings (themes) and the less frequent CTF actions. */
+  .dash-cog-wrap { position: relative; }
+  .dash-head .dash-cog, .dash-head .dash-expand { width: 34px; padding: 0; display: grid; place-items: center; }
+  .dash-cog svg, .dash-expand svg, .dash-collapse svg { width: 18px; height: 18px; }
+  .dash-cog[aria-expanded="true"] { border-color: var(--accent-highlight); color: var(--text); }
+  .dash-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 260px; padding: 12px 14px 14px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--glass-solid); box-shadow: 0 12px 32px rgb(0 0 0 / .35); }
+  .dash-menu[hidden] { display: none; }
+  .dash-menu h4 { margin: 10px 0 0; font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+  .dash-menu h4:first-child { margin-top: 0; }
+  .dash-menu .theme-pick:first-of-type { margin-top: 6px; }
+  .dash-menu .mode-switch { height: 26px; line-height: 1; padding: 0; }
+  .dash-menu-ctf { display: grid; gap: 8px; margin-top: 8px; }
+  .dash-menu-ctf button { height: 34px; padding-top: 0; padding-bottom: 0; line-height: 32px; text-align: left; }
+  .dash-menu-ctf button[hidden] { display: none; }
+  /* Hide-menu button at the bottom of the sidebar; when hidden, a button before the title brings it back. */
+  .dash-collapse { margin-top: auto; display: flex; align-items: center; gap: 8px; background: none; border-color: transparent;
+    color: var(--muted); font-weight: 600; text-align: left; }
+  .dash-collapse:hover { color: var(--text); background: var(--panel-2); }
+  body.dash-collapsed .dash { grid-template-columns: minmax(0, 1fr); }
+  body.dash-collapsed .dash-side { display: none; }
+  .dash-expand[hidden] { display: none !important; }
+  .dash-head .dash-expand { flex: none; }
   /* Connection badge next to Full screen. Hover or focus it to see what the server last said. */
   .live-badge { position: relative; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: default;
     font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
@@ -1175,29 +1199,9 @@
 </footer>
 <div class="dash" id="dash" hidden>
   <aside class="dash-side" id="dashSide">
-    <div class="dash-brand">
+    <div class="dash-brand" id="dashBrand">
       <img src="assets/org-logo.svg" alt="Logo">
       <small>Leaderboard dashboard</small>
-      <div class="theme-pick" title="The dashboard's theme, in this browser only"><span>Dashboard</span>
-        <select id="themePick" aria-label="Dashboard theme">
-          <option value="classic">Classic</option>
-          <option value="ink">Ink</option>
-          <option value="accent-core">Accent core</option>
-          <option value="fuchsia">Fuchsia</option>
-          <option value="aqua">Aqua</option>
-          <option value="high-contrast">High contrast</option>
-        </select>
-        <button type="button" class="mode-switch" id="themeMode" role="switch" aria-checked="false" aria-label="Dashboard light mode"></button></div>
-      <div class="theme-pick" title="The board's theme, for every screen showing this CTF's board. Add ?theme=… to one screen's address to pin it instead."><span>Board</span>
-        <select id="boardThemePick" aria-label="Board theme">
-          <option value="classic">Classic</option>
-          <option value="ink">Ink</option>
-          <option value="accent-core">Accent core</option>
-          <option value="fuchsia">Fuchsia</option>
-          <option value="aqua">Aqua</option>
-          <option value="high-contrast">High contrast</option>
-        </select>
-        <button type="button" class="mode-switch" id="boardThemeMode" role="switch" aria-checked="false" aria-label="Board light mode"></button></div>
     </div>
     <nav class="dash-nav" id="dashNav">
       <button type="button" data-tab="overview">Overview</button>
@@ -1206,15 +1210,49 @@
       <button type="button" data-tab="answers">Answers <span class="help-badge" id="answersBadge" hidden></span></button>
       <button type="button" data-tab="sandboxes">Sandboxes <span class="help-badge" id="boxesBadge" hidden></span></button>
     </nav>
+    <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Hide menu</span></button>
   </aside>
   <div class="dash-main">
     <div class="dash-head">
-      <div>
+      <button type="button" class="dash-expand" id="dashExpand" title="Show the menu (M)" aria-label="Show the menu" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 8l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="dash-title">
         <h1 id="dashTitle">Operation Lighthouse</h1>
         <p id="dashSub"></p>
       </div>
       <div class="dash-head-actions" id="dashActions">
         <span class="live-badge" id="dashLive" tabindex="0"><span class="dot" id="dashLiveDot"></span><span id="dashLiveText">Offline</span><span class="live-tip" id="dashLiveTip" role="tooltip">Not connected</span></span>
+        <div class="dash-cog-wrap">
+          <button type="button" class="dash-cog" id="dashCog" title="Dashboard settings" aria-label="Dashboard settings" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M10.3 2.8h3.4l.5 2.6a7 7 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.7a7 7 0 0 1 0 2.2l2 1.7-1.7 2.9-2.5-.9a7 7 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7 7 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.7a7 7 0 0 1 0-2.2l-2-1.7 1.7-2.9 2.5.9a7 7 0 0 1 1.9-1.1z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          <div class="dash-menu" id="dashMenu" hidden>
+            <h4>Theme</h4>
+            <div class="theme-pick" title="The dashboard's theme, in this browser only"><span>Dashboard</span>
+              <select id="themePick" aria-label="Dashboard theme">
+                <option value="classic">Classic</option>
+                <option value="ink">Ink</option>
+                <option value="accent-core">Accent core</option>
+                <option value="fuchsia">Fuchsia</option>
+                <option value="aqua">Aqua</option>
+                <option value="high-contrast">High contrast</option>
+              </select>
+              <button type="button" class="mode-switch" id="themeMode" role="switch" aria-checked="false" aria-label="Dashboard light mode"></button></div>
+                  <div class="theme-pick" title="The board's theme, for every screen showing this CTF's board. Add ?theme=… to one screen's address to pin it instead."><span>Board</span>
+              <select id="boardThemePick" aria-label="Board theme">
+                <option value="classic">Classic</option>
+                <option value="ink">Ink</option>
+                <option value="accent-core">Accent core</option>
+                <option value="fuchsia">Fuchsia</option>
+                <option value="aqua">Aqua</option>
+                <option value="high-contrast">High contrast</option>
+              </select>
+              <button type="button" class="mode-switch" id="boardThemeMode" role="switch" aria-checked="false" aria-label="Board light mode"></button></div>
+            <h4>CTF</h4>
+            <div class="dash-menu-ctf" id="dashMenuCtf"></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="auth-alert" id="authAlert" role="alert" hidden>
@@ -1465,7 +1503,7 @@
   const BOOT = window.CTF_BOOT;
   const CLIENT = Math.random().toString(36).slice(2);
   const settings = BOOT ? { ...BOOT.settings } : null;
-  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab', 'ctf-unnamed-dismissed', 'ctf-dash-theme']);
+  const BROWSER_KEYS = new Set(['ctf-menu-hidden', 'ctf-dash-tab', 'ctf-unnamed-dismissed', 'ctf-dash-theme', 'ctf-dash-collapsed']);
   let saving = Promise.resolve();
   const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const store = {
@@ -3499,7 +3537,8 @@
     const status = footer.firstElementChild;
     status.classList.add('dash-status');
     status.hidden = true; // the connection badge next to Full screen shows this now
-    $('dashSide').append($('secCtf'));
+    $('dashBrand').after($('secCtf')); // the CTF picker sits right under the logo
+    $('dashMenuCtf').append($('ctfNew'), $('ctfStream'));
     $('dashActions').append($('fullscreen'), $('openPublic'));
     $('openPublic').classList.add('primary');
     $('dashPot').append($('pot'));
@@ -3526,6 +3565,29 @@
     if (!canEdit || view === 'dashboard') return;
     if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea')) return;
     setMenu(!document.body.classList.contains('menu-hidden'));
+  });
+
+  // ---------- dashboard settings menu and hiding the sidebar ----------
+  function setDashMenu(open) {
+    $('dashMenu').hidden = !open;
+    $('dashCog').setAttribute('aria-expanded', String(open));
+  }
+  $('dashCog').onclick = e => { e.stopPropagation(); setDashMenu($('dashMenu').hidden); };
+  document.addEventListener('click', e => { if (!$('dashMenu').hidden && !e.target.closest('.dash-cog-wrap')) setDashMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dashMenu').hidden) { setDashMenu(false); $('dashCog').focus(); } });
+  // The two CTF actions in the menu close it once used.
+  $('dashMenuCtf').addEventListener('click', e => { if (e.target.closest('button')) setDashMenu(false); });
+  function setDashCollapsed(collapsed) {
+    document.body.classList.toggle('dash-collapsed', collapsed);
+    $('dashExpand').hidden = !collapsed;
+    store.set('ctf-dash-collapsed', collapsed);
+  }
+  $('dashCollapse').onclick = () => { setDashCollapsed(true); $('dashExpand').focus(); };
+  $('dashExpand').onclick = () => { setDashCollapsed(false); $('dashCollapse').focus(); };
+  if (view === 'dashboard') setDashCollapsed(store.get('ctf-dash-collapsed', false));
+  document.addEventListener('keydown', e => {
+    if (view !== 'dashboard' || e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea')) return;
+    setDashCollapsed(!document.body.classList.contains('dash-collapsed'));
   });
 
   // ---------- which CTF ----------
