@@ -778,8 +778,14 @@
   .auth-alert .auth-said { grid-column: 2; font: 12px var(--mono); color: var(--text-faint); overflow-wrap: anywhere; }
   .auth-alert button { grid-row: 1 / span 2; grid-column: 3; }
   .auth-alert.names-alert { border-color: var(--orange); background: rgb(254 91 60 / .12); }
-  .auth-alert.unnamed-alert { border-color: var(--warn); background: rgb(224 196 0 / .10); }
-  .auth-alert.unnamed-alert .auth-icon { color: var(--warn); }
+  /* A warning, and it should read as one: amber stripe down the left, a stronger tint, a filled warning icon and a WARNING label. */
+  .auth-alert.unnamed-alert { border-color: var(--warn); border-left-width: 6px; background: color-mix(in srgb, var(--warn) 18%, transparent); }
+  .auth-alert.unnamed-alert .auth-icon { color: var(--warn); font-size: 26px; }
+  .alert-kicker { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 5px; vertical-align: 1px;
+    font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; background: var(--warn); color: #14003D; }
+  /* Light themes' --warn is a dark shade for text, which tints to brown: use the brand amber for the stripe, tint and label instead. */
+  :root[data-mode="light"] .auth-alert.unnamed-alert { border-color: #E0A800; background: rgb(248 194 34 / .16); }
+  :root[data-mode="light"] .alert-kicker { background: #F8C222; }
   .unnamed-list { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .unnamed-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px 3px 10px; font-size: 13px; }
   .unnamed-item small { color: var(--muted); font: 11px var(--mono); }
@@ -1194,8 +1200,8 @@
       <button type="button" id="authCopy">Copy command</button>
     </div>
     <div class="auth-alert unnamed-alert" id="unnamedAlert" role="status" hidden>
-      <span class="auth-icon">?</span>
-      <strong id="unnamedTitle">Players without a name on the board</strong>
+      <span class="auth-icon" aria-hidden="true">⚠</span>
+      <strong><span class="alert-kicker">Warning</span><span id="unnamedTitle">Players without a name on the board</span></strong>
       <p>These show as "Player N": no Instruqt account name and no invite form found for them yet. Usually a test run, or someone who
         skipped the form. Hide the ones that shouldn't be on the board, rename the rest, or wait: a name from the invite form replaces it on its own.</p>
       <div class="unnamed-list" id="unnamedList"></div>
