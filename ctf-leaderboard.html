@@ -1857,6 +1857,7 @@
       }
       for (const [c, v] of votes) challengeStage.set(c, [...v].sort((a, b) => b[1] - a[1])[0][0]);
     }
+    const stageChallenge = new Map([...challengeStage].map(([c, st]) => [st, c]));
     // A player's sandboxes are joined when their invites gave the same email: a second lab, or the same lab
     // started over because a sandbox broke. Flags captured in an earlier sandbox keep counting (decided
     // 2026-11-10, a dry run). Players with no email (anonymous, no form) stay one row per sandbox.
@@ -1919,6 +1920,9 @@
         // check, and a failed check prints FAIL or is aborted, so neither is counted.
         const ca = m.match(/^Executing action: (setup|check|solve|cleanup) for challenge: (\S+)/);
         const started = !ca && m.match(/^Starting script: (setup|check|solve|cleanup)-/);
+        // Even with both of those dropped, a script's own output, or Instruqt's "All scripts completed for action",
+        // still says which script ran: enough to see that a player has moved on.
+        const said = !ca && !started && (m.match(/^(setup|check|solve|cleanup)-\S+: /) || m.match(/^All scripts completed for action: (setup|solve|cleanup)/));
         const prev = lastAction.get(e.p);
         if (/^check-\S+: FAIL: |^script was aborted/.test(m) && prev?.action === 'check') prev.failed = true;
         // A failed check is aborted, so "All scripts completed for action: check" means a pass, even when
@@ -1933,11 +1937,15 @@
           }
           if (c) lastAction.set(e.p, { action: 'check', c, failed: false });
         }
-        if (ca || started) {
-          const action = (ca || started)[1], c = ca ? ca[2] : prev?.c ?? setupFor.get(e.p);
-          const same = prev && prev.action === action && prev.c === c && !ca && !prev.failed;  // the script start after its "Executing" line
+        if (ca || started || said) {
+          const action = (ca || started || said)[1];
+          const setupStage = action === 'setup' && !ca && m.match(/=== (?:Setting up Stage|Stage) (\d+)/);
+          const c = ca ? ca[2] : setupStage && stageChallenge.has(+setupStage[1]) ? stageChallenge.get(+setupStage[1]) : prev?.c ?? setupFor.get(e.p);
+          // The same script still running: its start after its "Executing" line, or more of its output. A script start
+          // after a failed check is a new attempt.
+          const same = prev && prev.action === action && prev.c === c && !ca && !(started && prev.failed);
           if (!same) {
-            const moved = action === 'cleanup' ? c === prev?.c : action === 'setup' && c && c !== prev?.c;
+            const moved = action === 'cleanup' ? c === prev?.c : action === 'setup' && !!c && c !== prev?.c;
             const done = prev && challengeStage.get(prev.c);
             if (prev?.action === 'check' && !prev.failed && moved && done !== undefined && done !== GAME.bonusStage && !(done in p.solved)) {
               p.solved[done] = t;
@@ -1946,7 +1954,7 @@
               events.push({ id: p.id, kind: 'flag', s: done, t, pressed: p.checkAt });
             }
             lastAction.set(e.p, { action, c, failed: false });
-          }
+          } else if (said && prev) prev.c = c;
         }
       }
       if ((r = m.match(/^Executing action: (setup|check|solve) for challenge: (\S+)/))) {
