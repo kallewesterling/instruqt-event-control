@@ -1003,6 +1003,28 @@
   .event-log th { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 4px 8px 8px; }
   .event-log td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
   .event-log td.time { font: 13px var(--mono); white-space: nowrap; }
+  /* Pot simulator tab: full width, like Logs. */
+  body.dashboard-view.dash-tab-sim .dash-body { grid-template-columns: minmax(0, 1fr); }
+  body.dashboard-view.dash-tab-sim .dash-controls { display: none; }
+  .sim-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 10px 0 4px; }
+  .sim-form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
+  .sim-form legend { font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); padding: 0 4px; }
+  .sim-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  .sim-form input, .sim-form select { font: 13px var(--mono); padding: 5px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-width: 0; }
+  .sim-actions { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .sim-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 6px; }
+  .sim-stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .sim-stat b { display: block; font: 700 22px var(--mono); color: var(--text); }
+  .sim-stat span { font-size: 12px; color: var(--muted); }
+  .sim-stat.warn b { color: var(--orange-text); }
+  .sim-tiers { grid-column: 1 / -1; display: flex; height: 22px; border-radius: 6px; overflow: hidden; font: 600 11px/22px var(--mono); }
+  .sim-tiers i { font-style: normal; text-align: center; color: #14003D; white-space: nowrap; overflow: hidden; }
+  .sim-tiers .g { background: #F5C84B; } .sim-tiers .s { background: #C9CED6; } .sim-tiers .b { background: #D99A6C; }
+  .sim-h { margin: 14px 0 6px; font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+  .sim-table td, .sim-table th { font: 12.5px var(--mono); text-align: right; white-space: nowrap; }
+  .sim-table td:first-child, .sim-table th:first-child { text-align: left; }
+  .sim-table tr.here td { font-weight: 700; color: var(--text); }
+  .sim-table td.neg { color: var(--orange-text); }
   /* Logs tab: the raw lines, as they come in. */
   .log-tools { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; }
   .log-tools input { width: 220px; height: 30px; padding: 0 10px; font: 13px var(--mono); color: var(--text); background: var(--panel-2);
@@ -1343,6 +1365,7 @@
       <button type="button" data-tab="answers" title="Answers" data-label="Answers"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H9l-4 3v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 9.2l1.8 1.8L13 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Answers</span> <span class="help-badge" id="answersBadge" hidden></span></button>
       <button type="button" data-tab="sandboxes" title="Sandboxes" data-label="Sandboxes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5l7 3.8v7.4l-7 3.8-7-3.8V6.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.3l7 3.8 7-3.8M10 10.1v7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
       <button type="button" data-tab="logs" title="Instruqt logs, as they arrive" data-label="Logs"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8l2.5 2L6 12M10.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Logs</span></button>
+      <button type="button" data-tab="sim" title="Pot simulator: what a room of this size is likely to spend" data-label="Pot simulator"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 16.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="10" width="2.6" height="6.5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="8.7" y="6" width="2.6" height="10.5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="13.4" y="3" width="2.6" height="13.5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="nav-label">Pot simulator</span></button>
     </nav>
     <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1489,6 +1512,44 @@
           <p class="help-note">Newest first, the last 400 lines that match. These are the lines <code>instruqt track logs</code> sends
             for this CTF's tracks (in a replay, the recorded ones as they play back); "Connection" rows are what the server said
             about the stream itself.</p>
+        </section>
+      </div>
+      <div class="dash-help" id="dashSim" hidden>
+        <section class="help-panel">
+          <h2><span>Pot simulator</span><span>a prediction, not a record · nothing here changes the CTF</span></h2>
+          <p class="help-note sim-lead">Plays the room many times with random buying, using the prices below, and shows how much pot is
+            likely to be left. How many cards a team buys is a guess: no room has played with a pot yet. Pick the room you
+            expect, or set your own.</p>
+          <form class="sim-form" id="simForm" autocomplete="off">
+            <fieldset><legend>The room</legend>
+              <label>Teams <input name="teams" type="number" min="1" max="60" step="1" value="5"></label>
+              <label title="Quiet: about one card a team, one answer in five. Typical: two cards, one in three. Struggling: three cards, half turned over">Expected room
+                <select name="preset"><option value="quiet">Quiet</option><option value="typical" selected>Typical</option><option value="struggling">Struggling</option><option value="custom">Custom</option></select></label>
+              <label title="On average, across the whole event">Cards a team buys <input name="lam" type="number" min="0" max="16" step="0.1" value="2"></label>
+              <label title="Of the hints a team buys, the share it also turns over for the answer">Hints turned over, % <input name="pa" type="number" min="0" max="100" step="1" value="33"></label>
+              <label title="The audit's answers cost more. Teams that never reach the audit can't buy them">Teams reaching the audit, % <input name="audit" type="number" min="0" max="100" step="1" value="40"></label>
+            </fieldset>
+            <fieldset><legend>The pot</legend>
+              <label>Starting pot <input name="start" type="number" min="0" step="500" value="10000"></label>
+              <label>First hint <input name="h1" type="number" min="0" step="50" value="100"></label>
+              <label>Later hints <input name="h2" type="number" min="0" step="50" value="500"></label>
+              <label title="Standard answer price. The five audit answers use their own prices, below">Answer <input name="ans" type="number" min="0" step="50" value="1000"></label>
+              <label title="Comma separated, one per audit card (B5 to B9). Empty if the deck has no audit cards">Audit answers <input name="auditCosts" value="1000, 1250, 1500, 1750, 2000"></label>
+              <label title="Empty means no cap">Answers per team, at most <input name="cap" type="number" min="0" step="1" placeholder="no cap" value="2"></label>
+              <label>Gold at, % of start <input name="gold" type="number" min="0" max="100" step="1" value="70"></label>
+              <label>Silver at, % of start <input name="silver" type="number" min="0" max="100" step="1" value="40"></label>
+            </fieldset>
+            <div class="sim-actions"><button type="button" id="simFromCtf" title="Take the starting pot, prices and medal lines from the CTF you have open">Use this CTF's pot</button>
+              <span class="sim-runs">Runs <select name="runs"><option>1000</option><option selected>5000</option><option>20000</option></select></span></div>
+          </form>
+          <div class="sim-out" id="simOut"></div>
+          <h3 class="sim-h">If more or fewer teams turn up</h3>
+          <div class="help-grid-wrap"><table class="event-log sim-table" id="simTeams"></table></div>
+          <h3 class="sim-h">Same room, other starting pots</h3>
+          <div class="help-grid-wrap"><table class="event-log sim-table" id="simPots"></table></div>
+          <p class="help-note">Each run gives every team a random number of cards around the average, picks which cards, and turns
+            some over for answers, respecting the cap. "Empty" is the share of runs where the room spends the whole pot. The board
+            itself never shows less than zero. A rule of thumb from these numbers: about 2,000 of pot per team for a typical room.</p>
         </section>
       </div>
       <div class="dash-help" id="dashSandboxes" hidden>
@@ -4040,15 +4101,17 @@
     $('dashPot').append($('pot'));
     $('dashControls').append(footer);
     const showTab = tab => {
-      if (!['overview', 'help', 'events', 'answers', 'sandboxes', 'logs'].includes(tab)) tab = 'overview';
+      if (!['overview', 'help', 'events', 'answers', 'sandboxes', 'logs', 'sim'].includes(tab)) tab = 'overview';
       $('dashPot').hidden = tab !== 'overview';
       $('dashOvCol').hidden = tab !== 'overview';
-      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes', 'logs']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
+      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes', 'logs', 'sim']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
       $('dashHelp').hidden = tab !== 'help';
       $('dashEvents').hidden = tab !== 'events';
       $('dashAnswers').hidden = tab !== 'answers';
       $('dashSandboxes').hidden = tab !== 'sandboxes';
       $('dashLogs').hidden = tab !== 'logs';
+      $('dashSim').hidden = tab !== 'sim';
+      if (tab === 'sim') renderPotSim();
       $('dashNav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
       store.set('ctf-dash-tab', tab);
       renderHelp();
@@ -4491,6 +4554,89 @@
   syncDashboardSections();
   render();
 })();
+
+  // ---------- Pot simulator tab ----------
+  // A Monte Carlo of the room: each team buys a Poisson-distributed number of cards around the chosen average, from the
+  // cards it can reach, and turns some over for answers, up to the cap. Pure arithmetic; it reads nothing and writes nothing.
+  const SIM_PRESETS = { quiet: [1, 20], typical: [2, 33], struggling: [3, 50] };
+  function simPoisson(rnd, lam) { const L = Math.exp(-lam); let k = 0, p = 1; for (;;) { p *= rnd(); if (p < L) return k; k++; } }
+  function simRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function simRun(o, runs, seed) {
+    const rnd = simRng(seed), base = Array(o.plain).fill(o.ans), all = base.concat(o.audit), pots = [], tops = [];
+    for (let r = 0; r < runs; r++) {
+      let pot = o.start, top = 0;
+      for (let t = 0; t < o.teams; t++) {
+        const pool = (rnd() * 100 < o.auditReach ? all : base).slice();
+        const n = Math.min(simPoisson(rnd, o.lam), pool.length);
+        let spent = 0, answers = 0;
+        for (let i = 0; i < n; i++) {
+          const j = i + Math.floor(rnd() * (pool.length - i)); [pool[i], pool[j]] = [pool[j], pool[i]];
+          spent += i === 0 ? o.h1 : o.h2;
+          if (rnd() * 100 < o.pa && (o.cap === null || answers < o.cap)) { spent += pool[i]; answers++; }
+        }
+        pot -= spent; if (spent > top) top = spent;
+      }
+      pots.push(pot); tops.push(top);
+    }
+    pots.sort((a, b) => a - b); tops.sort((a, b) => a - b);
+    const q = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(f * arr.length))];
+    const g = o.start * o.gold / 100, s = o.start * o.silver / 100;
+    const gold = pots.filter(p => p >= g).length / runs, silver = pots.filter(p => p >= s && p < g).length / runs;
+    return { median: q(pots, .5), p10: q(pots, .1), empty: pots.filter(p => p <= 0).length / runs, gold, silver, bronze: 1 - gold - silver, top: q(tops, .5) };
+  }
+  function simOptions() {
+    const f = $('simForm').elements, num = (k, d) => { const v = parseFloat(f[k].value); return Number.isFinite(v) ? v : d; };
+    const audit = f.auditCosts.value.split(/[,\s]+/).map(Number).filter(n => Number.isFinite(n) && n > 0);
+    const cap = f.cap.value.trim() === '' ? null : Math.max(0, Math.floor(num('cap', 0)));
+    return { teams: Math.max(1, Math.round(num('teams', 5))), lam: num('lam', 2), pa: num('pa', 33), auditReach: num('audit', 40),
+      start: num('start', 10000), h1: num('h1', 100), h2: num('h2', 500), ans: num('ans', 1000), audit, plain: 11, cap,
+      gold: num('gold', 70), silver: num('silver', 40), runs: parseInt(f.runs.value, 10) || 5000 };
+  }
+  const simPct = x => `${Math.round(x * 100)}%`;
+  function simRow(label, r, start, here) {
+    const neg = v => (v < 0 ? ' class="neg"' : '');
+    return `<tr${here ? ' class="here"' : ''}><td>${label}</td><td${neg(r.median)}>${fmtNum(Math.round(r.median))}</td><td>${simPct(r.median / Math.max(1, start))}</td>` +
+      `<td${neg(r.p10)}>${fmtNum(Math.round(r.p10))}</td><td>${simPct(r.empty)}</td><td>${simPct(r.gold)} / ${simPct(r.silver)} / ${simPct(r.bronze)}</td></tr>`;
+  }
+  const SIM_HEAD = '<thead><tr><th></th><th>Pot left, median</th><th>Of start</th><th>Worst 1 in 10</th><th>Empty</th><th>Gold / silver / bronze</th></tr></thead>';
+  let simTimer = null;
+  function renderPotSim() {
+    if ($('dashSim').hidden) return;
+    clearTimeout(simTimer);
+    simTimer = setTimeout(() => {
+      const o = simOptions(), r = simRun(o, o.runs, 12);
+      $('simOut').innerHTML =
+        `<div class="sim-stat${r.median < 0 ? ' warn' : ''}"><b>${fmtNum(Math.round(r.median))}</b><span>pot left, median, of ${fmtNum(o.start)}</span></div>` +
+        `<div class="sim-stat${r.p10 < 0 ? ' warn' : ''}"><b>${fmtNum(Math.round(r.p10))}</b><span>left in the worst 1 in 10</span></div>` +
+        `<div class="sim-stat${r.empty > .25 ? ' warn' : ''}"><b>${simPct(r.empty)}</b><span>chance the room spends it all</span></div>` +
+        `<div class="sim-stat"><b>${fmtNum(Math.round(r.top))}</b><span>the biggest single team's spend, median</span></div>` +
+        `<div class="sim-tiers" title="Share of runs ending in each medal">` +
+        [['g', 'Gold', r.gold], ['s', 'Silver', r.silver], ['b', 'Bronze', r.bronze]].map(([c, n, v]) => v > 0 ? `<i class="${c}" style="width:${v * 100}%">${v > .08 ? `${n} ${simPct(v)}` : ''}</i>` : '').join('') + '</div>';
+      const runs = Math.min(o.runs, 3000), teamRows = [];
+      for (const t of [...new Set([o.teams - 2, o.teams - 1, o.teams, o.teams + 1, o.teams + 2, o.teams + 3].filter(n => n >= 1))])
+        teamRows.push(simRow(`${t} team${t === 1 ? '' : 's'}`, simRun({ ...o, teams: t }, runs, 30 + t), o.start, t === o.teams));
+      $('simTeams').innerHTML = SIM_HEAD + '<tbody>' + teamRows.join('') + '</tbody>';
+      const potRows = [], starts = [...new Set([0.6, 0.8, 1, 1.2, 1.5, 2].map(f => Math.round(o.start * f / 500) * 500).concat([o.teams * 2000]))].filter(n => n > 0).sort((a, b) => a - b);
+      for (const st of starts) potRows.push(simRow(`${fmtNum(st)}${st === o.teams * 2000 ? ' (2,000 a team)' : ''}`, simRun({ ...o, start: st }, runs, 7), st, st === o.start));
+      $('simPots').innerHTML = SIM_HEAD + '<tbody>' + potRows.join('') + '</tbody>';
+    }, 120);
+  }
+  (function initPotSim() {
+    const form = $('simForm'), f = form.elements;
+    form.addEventListener('input', e => {
+      if (e.target.name === 'preset' && SIM_PRESETS[f.preset.value]) { [f.lam.value, f.pa.value] = SIM_PRESETS[f.preset.value]; }
+      else if (e.target.name === 'lam' || e.target.name === 'pa') f.preset.value = 'custom';
+      renderPotSim();
+    });
+    form.addEventListener('submit', e => e.preventDefault());
+    $('simFromCtf').onclick = () => {
+      const t = potState.thresholds || {}, start = Number(potState.pot_start) || 10000;
+      f.start.value = start;
+      if (t.gold) f.gold.value = Math.round(Number(t.gold) / start * 100);
+      if (t.silver) f.silver.value = Math.round(Number(t.silver) / start * 100);
+      renderPotSim();
+    };
+  })();
 </script>
 </body>
 </html>
