@@ -1006,6 +1006,7 @@
   /* Pot simulator tab: full width, like Logs. */
   body.dashboard-view.dash-tab-sim .dash-body { grid-template-columns: minmax(0, 1fr); }
   body.dashboard-view.dash-tab-sim .dash-controls { display: none; }
+  body.dashboard-view.dash-tab-sim .dash-kpis { display: none; }
   .sim-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 10px 0 4px; }
   .sim-form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
   .sim-form legend { font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); padding: 0 4px; }
@@ -1025,6 +1026,22 @@
   .sim-table td:first-child, .sim-table th:first-child { text-align: left; }
   .sim-table tr.here td { font-weight: 700; color: var(--text); }
   .sim-table td.neg { color: var(--orange-text); }
+  .sim-hist svg { width: 100%; height: auto; display: block; }
+  .sim-hist text { font: 11px var(--mono); fill: var(--muted); }
+  .sim-again { margin-left: 10px; font: 11px var(--mono); letter-spacing: 0; text-transform: none; }
+  .sim-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .sim-game { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .sim-game h4 { margin: 0 0 6px; display: flex; justify-content: space-between; font: 600 12px var(--mono); }
+  .sim-game h4 .m { padding: 0 6px; border-radius: 4px; color: #14003D; }
+  .sim-game h4 .m.g { background: #F5C84B; } .sim-game h4 .m.s { background: #C9CED6; } .sim-game h4 .m.b { background: #D99A6C; }
+  .sim-game ol { margin: 0; padding-left: 0; list-style: none; }
+  .sim-game li { display: grid; grid-template-columns: 58px 1fr auto; gap: 6px; padding: 2px 0; border-top: 1px dashed var(--line); }
+  .sim-game li:first-child { border-top: 0; }
+  .sim-game li .t { color: var(--muted); font-family: var(--mono); }
+  .sim-game li .c { font-family: var(--mono); color: var(--text-soft); overflow-wrap: anywhere; }
+  .sim-game li .c b { color: var(--text); }
+  .sim-game li .x { font-family: var(--mono); text-align: right; }
+  .sim-game .left { margin-top: 6px; font-family: var(--mono); }
   /* Logs tab: the raw lines, as they come in. */
   .log-tools { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; }
   .log-tools input { width: 220px; height: 30px; padding: 0 10px; font: 13px var(--mono); color: var(--text); background: var(--panel-2);
@@ -1543,6 +1560,10 @@
               <span class="sim-runs">Runs <select name="runs"><option>1000</option><option selected>5000</option><option>20000</option></select></span></div>
           </form>
           <div class="sim-out" id="simOut"></div>
+          <h3 class="sim-h">Where the pot ends up, across every simulated game</h3>
+          <div class="sim-hist" id="simHist"></div>
+          <h3 class="sim-h">Six of those games, one by one <button type="button" id="simAgain" class="sim-again">Play six more</button></h3>
+          <div class="sim-games" id="simGames"></div>
           <h3 class="sim-h">If more or fewer teams turn up</h3>
           <div class="help-grid-wrap"><table class="event-log sim-table" id="simTeams"></table></div>
           <h3 class="sim-h">Same room, other starting pots</h3>
@@ -4553,32 +4574,39 @@
   });
   syncDashboardSections();
   render();
-})();
-
   // ---------- Pot simulator tab ----------
   // A Monte Carlo of the room: each team buys a Poisson-distributed number of cards around the chosen average, from the
   // cards it can reach, and turns some over for answers, up to the cap. Pure arithmetic; it reads nothing and writes nothing.
   const SIM_PRESETS = { quiet: [1, 20], typical: [2, 33], struggling: [3, 50] };
   function simPoisson(rnd, lam) { const L = Math.exp(-lam); let k = 0, p = 1; for (;;) { p *= rnd(); if (p < L) return k; k++; } }
   function simRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  function simRun(o, runs, seed) {
-    const rnd = simRng(seed), base = Array(o.plain).fill(o.ans), all = base.concat(o.audit), pots = [], tops = [];
-    for (let r = 0; r < runs; r++) {
-      let pot = o.start, top = 0;
-      for (let t = 0; t < o.teams; t++) {
-        const pool = (rnd() * 100 < o.auditReach ? all : base).slice();
-        const n = Math.min(simPoisson(rnd, o.lam), pool.length);
-        let spent = 0, answers = 0;
-        for (let i = 0; i < n; i++) {
-          const j = i + Math.floor(rnd() * (pool.length - i)); [pool[i], pool[j]] = [pool[j], pool[i]];
-          spent += i === 0 ? o.h1 : o.h2;
-          if (rnd() * 100 < o.pa && (o.cap === null || answers < o.cap)) { spent += pool[i]; answers++; }
-        }
-        pot -= spent; if (spent > top) top = spent;
+  const SIM_PLAIN = ['A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'B1', 'B2', 'B4'], SIM_AUDIT = ['B5', 'B6', 'B7', 'B8', 'B9'];
+  // One simulated game. With detail, returns each team's purchases as well as the pot left.
+  function simGame(o, rnd, detail) {
+    const base = SIM_PLAIN.slice(0, o.plain).map(code => ({ code, cost: o.ans }));
+    const all = base.concat(o.audit.map((cost, i) => ({ code: SIM_AUDIT[i] || `X${i + 1}`, cost })));
+    let pot = o.start, top = 0; const teams = [];
+    for (let t = 0; t < o.teams; t++) {
+      const pool = (rnd() * 100 < o.auditReach ? all : base).slice();
+      const n = Math.min(simPoisson(rnd, o.lam), pool.length);
+      let spent = 0, answers = 0; const buys = [];
+      for (let i = 0; i < n; i++) {
+        const j = i + Math.floor(rnd() * (pool.length - i)); [pool[i], pool[j]] = [pool[j], pool[i]];
+        const h = i === 0 ? o.h1 : o.h2; spent += h;
+        const turned = rnd() * 100 < o.pa, allowed = o.cap === null || answers < o.cap;
+        if (turned && allowed) { spent += pool[i].cost; answers++; }
+        if (detail) buys.push({ code: pool[i].code, hint: h, answer: turned && allowed ? pool[i].cost : 0, capped: turned && !allowed });
       }
-      pots.push(pot); tops.push(top);
+      pot -= spent; if (spent > top) top = spent;
+      if (detail) teams.push({ buys, spent });
     }
+    return { pot, top, teams };
+  }
+  function simRun(o, runs, seed, keep) {
+    const rnd = simRng(seed), pots = [], tops = [];
+    for (let r = 0; r < runs; r++) { const g = simGame(o, rnd, false); pots.push(g.pot); tops.push(g.top); }
     pots.sort((a, b) => a - b); tops.sort((a, b) => a - b);
+    if (keep) keep.pots = pots;
     const q = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(f * arr.length))];
     const g = o.start * o.gold / 100, s = o.start * o.silver / 100;
     const gold = pots.filter(p => p >= g).length / runs, silver = pots.filter(p => p >= s && p < g).length / runs;
@@ -4599,12 +4627,48 @@
       `<td${neg(r.p10)}>${fmtNum(Math.round(r.p10))}</td><td>${simPct(r.empty)}</td><td>${simPct(r.gold)} / ${simPct(r.silver)} / ${simPct(r.bronze)}</td></tr>`;
   }
   const SIM_HEAD = '<thead><tr><th></th><th>Pot left, median</th><th>Of start</th><th>Worst 1 in 10</th><th>Empty</th><th>Gold / silver / bronze</th></tr></thead>';
-  let simTimer = null;
+  // var, not let: showTab runs on load, before this line, when the page opens on this tab.
+  var simTimer = null, simSeed = 101;
+  const simTier = (p, o) => p >= o.start * o.gold / 100 ? 'g' : p >= o.start * o.silver / 100 ? 's' : 'b';
+  // Histogram of the pot left in every simulated game, coloured by the medal it earns.
+  function simHistogram(pots, o) {
+    const lo = Math.min(pots[0], 0), hi = Math.max(pots[pots.length - 1], o.start);
+    const bins = 40, w = (hi - lo) / bins || 1, counts = Array(bins).fill(0);
+    for (const p of pots) counts[Math.min(bins - 1, Math.floor((p - lo) / w))]++;
+    const max = Math.max(...counts), W = 800, H = 190, top = 8, base = 160, bw = W / bins;
+    const x = v => (v - lo) / (hi - lo) * W, col = { g: '#F5C84B', s: '#C9CED6', b: '#D99A6C' };
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How often each amount of pot is left">`;
+    counts.forEach((c, i) => {
+      const mid = lo + (i + .5) * w, h = c / max * (base - top), neg = mid <= 0;
+      svg += `<rect x="${i * bw + 1}" y="${base - h}" width="${bw - 2}" height="${h}" fill="${neg ? '#E5484D' : col[simTier(mid, o)]}" opacity="${neg ? .55 : .9}"><title>${fmtNum(Math.round(lo + i * w))} to ${fmtNum(Math.round(lo + (i + 1) * w))}: ${c} games</title></rect>`;
+    });
+    const mark = (v, label) => `<line x1="${x(v)}" x2="${x(v)}" y1="${top}" y2="${base}" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/><text x="${x(v) + 4}" y="${top + 10}">${label}</text>`;
+    svg += `<g style="color: var(--muted)">${mark(0, 'empty')}${mark(o.start * o.silver / 100, 'silver')}${mark(o.start * o.gold / 100, 'gold')}</g>`;
+    svg += `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="currentColor" opacity=".3" style="color: var(--muted)"/>`;
+    for (const v of [lo, (lo + hi) / 2, hi]) svg += `<text x="${Math.min(W - 60, Math.max(0, x(v) - 20))}" y="${base + 16}">${fmtNum(Math.round(v / 100) * 100)}</text>`;
+    svg += `<text x="0" y="${H - 2}">pot left at the end, ${fmtNum(pots.length)} games · red is below zero, where the board stops at 0</text></svg>`;
+    $('simHist').innerHTML = svg;
+  }
+  function simSampleGames(o) {
+    const rnd = simRng(simSeed), out = [];
+    for (let k = 0; k < 6; k++) {
+      const g = simGame(o, rnd, true), t = simTier(g.pot, o), name = { g: 'Gold', s: 'Silver', b: 'Bronze' }[t];
+      const rows = g.teams.map((tm, i) => {
+        const what = tm.buys.length ? tm.buys.map(b => b.answer ? `<b>${b.code}</b>+answer` : b.capped ? `${b.code} (answer capped)` : b.code).join(', ') : 'nothing';
+        return `<li><span class="t">Team ${i + 1}</span><span class="c">${what}</span><span class="x">${tm.spent ? '−' + fmtNum(tm.spent) : '0'}</span></li>`;
+      }).join('');
+      out.push(`<div class="sim-game"><h4><span>Game ${k + 1}</span><span class="m ${t}">${name}</span></h4><ol>${rows}</ol>` +
+        `<div class="left">Left: ${fmtNum(Math.max(0, g.pot))} of ${fmtNum(o.start)}${g.pot < 0 ? ` (overspent by ${fmtNum(-g.pot)})` : ''}</div></div>`);
+    }
+    $('simGames').innerHTML = out.join('');
+  }
   function renderPotSim() {
     if ($('dashSim').hidden) return;
     clearTimeout(simTimer);
     simTimer = setTimeout(() => {
-      const o = simOptions(), r = simRun(o, o.runs, 12);
+      const o = simOptions(), keep = {}, r = simRun(o, o.runs, 12, keep);
+      simHistogram(keep.pots, o);
+      simSampleGames(o);
       $('simOut').innerHTML =
         `<div class="sim-stat${r.median < 0 ? ' warn' : ''}"><b>${fmtNum(Math.round(r.median))}</b><span>pot left, median, of ${fmtNum(o.start)}</span></div>` +
         `<div class="sim-stat${r.p10 < 0 ? ' warn' : ''}"><b>${fmtNum(Math.round(r.p10))}</b><span>left in the worst 1 in 10</span></div>` +
@@ -4629,6 +4693,7 @@
       renderPotSim();
     });
     form.addEventListener('submit', e => e.preventDefault());
+    $('simAgain').onclick = () => { simSeed += 6; simSampleGames(simOptions()); };
     $('simFromCtf').onclick = () => {
       const t = potState.thresholds || {}, start = Number(potState.pot_start) || 10000;
       f.start.value = start;
@@ -4637,6 +4702,8 @@
       renderPotSim();
     };
   })();
+
+})();
 </script>
 </body>
 </html>
