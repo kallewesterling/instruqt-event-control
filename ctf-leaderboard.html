@@ -1739,6 +1739,9 @@
         <textarea name="team" rows="4" placeholder="Marina Reyes | Staff Developer Relations Engineer | assets/team/marina-reyes.png"></textarea></label>
       <label>Join link <input name="linkJoin" placeholder="https://"></label>
       <label>Survey link <input name="linkSurvey" placeholder="https://"></label>
+      <label>Lab B link <input name="linkLabb" placeholder="https://, empty for a one-lab game"></label>
+      <label>Lab B from <input name="labbAt" placeholder="15:30" pattern="([01][0-9]|2[0-3]):[0-5][0-9]">
+        <span class="field-hint">Local time, HH:MM. From then the Lab B code replaces Join and stays up until the countdown ends; then the survey. Empty means straight away.</span></label>
     </fieldset>
     <p class="form-error" id="ctfFormError"></p>
     <div class="form-actions">
@@ -3915,7 +3918,10 @@
   // The box takes turns between the two links; from a third of the way through the countdown it stays on the survey.
   const CARDS = {
     join: { label: 'Join the CTF', note: '', link: 'https://example.com/join' },
-    survey: { label: 'What should we build next?', note: 'One minute · anonymous', link: 'https://example.com/feedback' }
+    survey: { label: 'What should we build next?', note: 'One minute · anonymous', link: 'https://example.com/feedback' },
+    // A second lab's invite: from its start time (HH:MM, local) it takes the join code's place and holds the box,
+    // over the survey, until the countdown runs out. Empty means a one-lab game.
+    labb: { label: 'Join Lab B', note: 'The second lab', link: '' }
   };
   const ROTATE_MS = 15000;
   // Until the countdown starts people are still joining, so the join code stays up much longer.
@@ -3923,6 +3929,12 @@
   const links = Object.fromEntries(Object.entries(CARDS).map(([k, c]) => [k, query.get(k) ?? store.get(`ctf-link-${k}`, c.link)]));
   const qrCache = new Map();
   let shownCard = null, shownAt = 0;
+  let labbAt = query.get('labbAt') ?? store.get('ctf-labb-at', '');
+  const hhmm = () => { const d = new Date(clockNow()); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const labbStarted = () => !!links.labb && (!labbAt || hhmm() >= labbAt);
+  const labbLive = () => labbStarted() && !(timer.endsAt && remaining() <= 0);
+  // The codes the box takes turns between: Lab B replaces Join once it starts.
+  const activeKinds = () => Object.keys(CARDS).filter(k => links[k] && (k === 'labb' ? labbStarted() : k !== 'join' || !labbStarted()));
 
   function renderTeam() {
     const list = $('teamList');
@@ -3979,10 +3991,11 @@
   }
 
   // A third of the way in, late joiners are rare, so the card settles on the survey for the rest of the game.
-  const pinnedCard = () => links.survey && timer.duration - remaining() >= timer.duration / 3 ? 'survey' : null;
+  const pinnedCard = () => labbLive() ? 'labb'
+    : links.survey && timer.duration - remaining() >= timer.duration / 3 ? 'survey' : null;
 
   function renderCardNext() {
-    const kinds = Object.keys(CARDS).filter(k => links[k]);
+    const kinds = activeKinds();
     const el = $('cardNext');
     el.hidden = cardHeld || kinds.length < 2 || !kinds.includes(shownCard) || pinnedCard() === shownCard;
     if (el.hidden) { delete el.dataset.key; return; }
@@ -3996,7 +4009,7 @@
   }
 
   function updateCard(force) {
-    const kinds = Object.keys(CARDS).filter(k => links[k]);
+    const kinds = activeKinds();
     $('join').hidden = !kinds.length;
     if (!kinds.length) { shownCard = null; return; }
     const pinned = pinnedCard();
@@ -4027,7 +4040,7 @@
     renderCardNext();
   }
   function stepCard(step) {
-    const kinds = Object.keys(CARDS).filter(k => links[k]);
+    const kinds = activeKinds();
     if (kinds.length < 2) return;
     const next = kinds[(kinds.indexOf(shownCard) + step + kinds.length) % kinds.length];
     holdCard(true);
@@ -4054,7 +4067,7 @@
   }
   // ---------- QR code full screen ----------
   function openQrZoom() {
-    const kind = shownCard && links[shownCard] ? shownCard : Object.keys(CARDS).find(k => links[k]);
+    const kind = shownCard && links[shownCard] ? shownCard : activeKinds()[0];
     if (!kind) return;
     const link = links[kind];
     $('qrZoom').classList.toggle('survey', kind === 'survey');
@@ -4389,6 +4402,8 @@
     F.team.value = (displayConfig.team || []).map(m => [m.name, m.role || '', m.image || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
     F.linkJoin.value = links.join || '';
     F.linkSurvey.value = links.survey || '';
+    F.linkLabb.value = links.labb || '';
+    F.labbAt.value = labbAt || '';
     showModeFields();
     showPotFields();
     tickNow(); clearInterval(nowTimer); nowTimer = setInterval(tickNow, 1000);
@@ -4413,7 +4428,8 @@
       team: F.team.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n]) => n)
         .map(([name, role = '', image = '']) => ({ name, role, image }))
     };
-    const newLinks = { join: F.linkJoin.value.trim(), survey: F.linkSurvey.value.trim() };
+    const newLinks = { join: F.linkJoin.value.trim(), survey: F.linkSurvey.value.trim(), labb: F.linkLabb.value.trim() };
+    const newLabbAt = F.labbAt.value.trim();
     // The countdown's length belongs to this CTF's run, so it is set here (replays take theirs from Countdown minutes).
     const lengthMs = F.mode.value === 'live' ? parseDuration(F.countdownLength.value) : null;
     if (F.mode.value === 'live' && !lengthMs) {
@@ -4428,6 +4444,7 @@
         await post(base + 'setting', { key: 'ctf-display', value: display });
         await post(base + 'setting', { key: 'ctf-include-staff', value: F.includeStaff.checked });
         for (const [k, v] of Object.entries(newLinks)) await post(base + 'setting', { key: `ctf-link-${k}`, value: v });
+        await post(base + 'setting', { key: 'ctf-labb-at', value: newLabbAt });
         if (lengthMs) await post(base + 'setting', { key: 'ctf-timer', value: { duration: lengthMs, left: lengthMs } });
         location.href = base + '?view=dashboard';
         return;
@@ -4438,6 +4455,7 @@
       store.set('ctf-include-staff', includeStaff);
       render();
       for (const [k, v] of Object.entries(newLinks)) { links[k] = v; store.set(`ctf-link-${k}`, v); }
+      labbAt = newLabbAt; store.set('ctf-labb-at', labbAt);
       updateCard(true);
       if (lengthMs && lengthMs !== timer.duration && !replay) resetClock(lengthMs);
       await saving;
@@ -4621,6 +4639,7 @@
     else if (key === 'ctf-partner-tile') { partnerTile = v; drawPartner(); }
     else if (key === 'ctf-card-held') holdCard(v);
     else if (key === 'ctf-display') applyDisplay(v);
+    else if (key === 'ctf-labb-at') { labbAt = v || ''; updateCard(true); }
     else if (key.startsWith('ctf-link-')) { links[key.slice(9)] = v; updateCard(true); }
   }
   function settingArrived(key, value) {
