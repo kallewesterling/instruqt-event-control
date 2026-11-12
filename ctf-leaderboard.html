@@ -1026,6 +1026,11 @@
   .sim-table td:first-child, .sim-table th:first-child { text-align: left; }
   .sim-table tr.here td { font-weight: 700; color: var(--text); }
   .sim-table td.neg { color: var(--orange-text); }
+  .sim-form .sim-lab { display: flex; align-items: center; gap: 5px; }
+  .sim-i { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    font: 600 10px/14px var(--mono); padding: 0; cursor: pointer; text-align: center; }
+  .sim-i[aria-expanded="true"] { background: var(--cyan); color: #14003D; border-color: var(--cyan); }
+  .sim-tip { font-size: 11.5px; line-height: 1.4; color: var(--text-soft); background: var(--dash-bg); border-left: 2px solid var(--cyan); padding: 5px 8px; border-radius: 4px; }
   .sim-hist svg { width: 100%; height: auto; display: block; }
   .sim-hist text { font: 11px var(--mono); fill: var(--muted); }
   .sim-again { margin-left: 10px; font: 11px var(--mono); letter-spacing: 0; text-transform: none; }
@@ -4685,6 +4690,42 @@
       $('simPots').innerHTML = SIM_HEAD + '<tbody>' + potRows.join('') + '</tbody>';
     }, 120);
   }
+
+  // The (i) buttons on the simulator's settings: one short explanation per field, shown under it on click.
+  const SIM_TIPS = {
+    teams: 'How many teams play. Count pairs, not people: ten people working in pairs is five teams.',
+    preset: 'A guess at how much help the room will want. Quiet: about one card a team. Typical: about two, and one in three turned over for the answer. Struggling: about three, half turned over. No room has played with the pot yet, so try all three.',
+    lam: 'The average number of cards (hints) one team buys over the whole event. Each simulated team buys a random number around this, so some buy none and some buy several.',
+    pa: 'Of the hints a team buys, how often it also pays for that card’s answer. 33 means one answer for every three hints.',
+    audit: 'The share of teams that get as far as Lab B’s audit stage, where the more expensive answer cards (B5 to B9) are on sale. Teams that never get there can’t buy them.',
+    start: 'What the shared pot starts at. Every card any team buys comes out of it. A rule of thumb: about 2,000 per team.',
+    h1: 'What a team pays for its first hint of the day. Cheap on purpose, so asking once doesn’t feel like a betrayal.',
+    h2: 'What every hint after a team’s first one costs.',
+    ans: 'What turning a card over for its answer costs, for every card except the audit ones. A team has to buy the hint first.',
+    auditCosts: 'The answer prices of the five audit cards, B5 to B9, in order, separated by commas. Leave it empty for a deck with no audit cards.',
+    cap: 'The most answers one team may buy. Hints stay unlimited. Empty means no cap. A cap stops one stuck team from draining the room.',
+    gold: 'The room wins gold if at least this share of the starting pot is left at the end.',
+    silver: 'The room wins silver if at least this share is left, but less than the gold line. Below it is bronze.',
+    runs: 'How many games to simulate. More is smoother but slower. 5,000 is plenty for a decision.'
+  };
+  (function addSimTips() {
+    const form = $('simForm');
+    for (const [name, tip] of Object.entries(SIM_TIPS)) {
+      const field = form.elements[name]; if (!field) continue;
+      const label = field.closest('label') || field.parentElement;
+      label.removeAttribute('title');
+      const text = label.firstChild && label.firstChild.nodeType === 3 ? label.firstChild : null;
+      const head = document.createElement('span'); head.className = 'sim-lab';
+      head.textContent = text ? text.textContent.trim() : '';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'sim-i'; btn.textContent = 'i';
+      btn.setAttribute('aria-label', `What is "${head.textContent}"?`); btn.setAttribute('aria-expanded', 'false');
+      const box = document.createElement('span'); box.className = 'sim-tip'; box.textContent = tip; box.hidden = true;
+      btn.onclick = () => { box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); };
+      head.append(btn);
+      if (text) text.replaceWith(head); else label.prepend(head);
+      field.after(box);
+    }
+  })();
   (function initPotSim() {
     const form = $('simForm'), f = form.elements;
     form.addEventListener('input', e => {
