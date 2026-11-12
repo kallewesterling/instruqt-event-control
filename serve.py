@@ -53,6 +53,29 @@ AUTH = re.compile(r"refresh your token|log ?in again|not logged in|unauthori[sz]
 CHILDREN = []
 # Changing any of these means a different stream or replay, so the CTF's pages start over.
 RESTART_KEYS = ("mode", "track", "since", "replay", "speed", "countdown", "minutes", "game")
+
+DEBRIEF_FILES = ("narrative.md", "briefing.md")
+
+
+def debrief_docs(ctf):
+    """The facilitator's debrief notes for the dashboard's Debrief tab, read fresh from the folder named
+    by the CTF's `debrief` setting. Only these two files are ever read, whatever the folder holds."""
+    folder = str(ctf.get("debrief") or "").strip()
+    out = {"folder": folder, "files": {}, "error": None}
+    if not folder:
+        out["error"] = "No debrief folder set. Run: python3 ctf.py set <slug> debrief=<folder>"
+        return out
+    base = Path(os.path.expanduser(folder))
+    if not base.is_dir():
+        out["error"] = f"Debrief folder not found: {base}"
+        return out
+    for name in DEBRIEF_FILES:
+        f = base / name
+        try:
+            out["files"][name] = f.read_text(encoding="utf-8")
+        except OSError:
+            out["files"][name] = None
+    return out
 SETTING_KEY = re.compile(r"ctf-[a-z0-9-]+|topN|nameMode")
 
 
@@ -924,6 +947,9 @@ def make_handler(manager):
             if slug and rest == "/events":
                 ev = manager.get(slug)
                 return self.events(ev) if ev else self.send_error(404)
+            if slug and rest == "/debrief":
+                ctf = ctfdb.get_ctf(slug)
+                return self.json_reply(debrief_docs(ctf)) if ctf else self.send_error(404)
             if slug:
                 self.path = rest + (f"?{query}" if query else "")
             if re.search(r"\.db(-wal|-shm)?$", self.path.partition("?")[0]):

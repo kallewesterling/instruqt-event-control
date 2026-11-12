@@ -1007,6 +1007,39 @@
   body.dashboard-view.dash-tab-sim .dash-body { grid-template-columns: minmax(0, 1fr); }
   body.dashboard-view.dash-tab-sim .dash-controls { display: none; }
   body.dashboard-view.dash-tab-sim .dash-kpis { display: none; }
+  /* Debrief tab: full width, no KPIs or controls. */
+  body.dashboard-view.dash-tab-debrief .dash-body { grid-template-columns: minmax(0, 1fr); }
+  body.dashboard-view.dash-tab-debrief .dash-controls { display: none; }
+  body.dashboard-view.dash-tab-debrief .dash-kpis { display: none; }
+  .ans-tools button.on { color: var(--cyan); border-color: var(--cyan); }
+  .db-md { font-size: 15px; line-height: 1.55; max-width: 980px; }
+  .db-md h1 { font-size: 22px; margin: 4px 0 10px; }
+  .db-md h2 { font-size: 18px; margin: 22px 0 8px; display: block; }
+  .db-md h3, .db-md h4 { font-size: 15px; margin: 16px 0 6px; }
+  .db-md p { margin: 6px 0; }
+  .db-md ul, .db-md ol { margin: 6px 0; padding-left: 22px; }
+  .db-md li { margin: 3px 0; }
+  .db-md code { font: 13px var(--mono); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
+  .db-md pre { margin: 6px 0 8px; padding: 10px 12px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  .db-md pre code { border: 0; padding: 0; background: none; white-space: pre; overflow-wrap: normal; }
+  .db-md a { color: var(--cyan); }
+  .db-md details { border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; margin: 8px 0; }
+  .db-md details[open] { padding-bottom: 10px; }
+  .db-md summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+  .db-q { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; max-width: 980px; }
+  .db-q.done { opacity: .5; }
+  .db-q-head { display: flex; gap: 12px; align-items: baseline; cursor: pointer; }
+  .db-q-num { font: 700 20px var(--mono); color: var(--cyan); min-width: 2ch; }
+  .db-q-label { font-weight: 700; font-size: 17px; }
+  .db-q-tick { margin-left: auto; font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+  .db-q-body { margin: 6px 0 0 calc(2ch + 12px); }
+  .db-q-ans { margin: 10px 0 0 calc(2ch + 12px); }
+  .db-q-ans summary { cursor: pointer; font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .db-q-ans .ans-list { margin-top: 8px; }
+  #dashDebrief.big .db-md, #dashDebrief.big .db-q-body { font-size: 22px; }
+  #dashDebrief.big .db-q-label { font-size: 26px; }
+  #dashDebrief.big .ans-list { grid-template-columns: 1fr; }
+  #dashDebrief.big .ans-text { font-size: 22px; }
   .sim-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 10px 0 4px; }
   .sim-form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
   .sim-form legend { font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); padding: 0 4px; }
@@ -1388,6 +1421,7 @@
       <button type="button" data-tab="sandboxes" title="Sandboxes" data-label="Sandboxes"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2.5l7 3.8v7.4l-7 3.8-7-3.8V6.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.3l7 3.8 7-3.8M10 10.1v7.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Sandboxes</span> <span class="help-badge" id="boxesBadge" hidden></span></button>
       <button type="button" data-tab="logs" title="Instruqt logs, as they arrive" data-label="Logs"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8l2.5 2L6 12M10.5 12.5H14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="nav-label">Logs</span></button>
       <button type="button" data-tab="sim" title="Pot simulator: what a room of this size is likely to spend" data-label="Pot simulator"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 16.5h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="10" width="2.6" height="6.5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="8.7" y="6" width="2.6" height="10.5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="13.4" y="3" width="2.6" height="13.5" rx=".6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="nav-label">Pot simulator</span></button>
+      <button type="button" data-tab="debrief" title="Debrief: the Round Table script and the story, with teams' answers" data-label="Debrief"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 3.5h9l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 8.5h6M7 11.5h6M7 14.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="nav-label">Debrief</span></button>
     </nav>
     <button type="button" class="dash-collapse" id="dashCollapse" title="Hide the menu (M)" aria-label="Hide the menu">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 8l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1534,6 +1568,18 @@
           <p class="help-note">Newest first, the last 400 lines that match. These are the lines <code>instruqt track logs</code> sends
             for this CTF's tracks (in a replay, the recorded ones as they play back); "Connection" rows are what the server said
             about the stream itself.</p>
+        </section>
+      </div>
+      <div class="dash-help" id="dashDebrief" hidden>
+        <section class="help-panel">
+          <h2><span>Debrief</span>
+            <span class="ans-tools"><button type="button" id="dbViewScript" class="on">Round Table</button>
+            <button type="button" id="dbViewStory">The story</button>
+            <button type="button" id="dbBig">Larger text</button>
+            <button type="button" id="dbReload">Reload</button></span></h2>
+          <p class="help-note" id="dbSource"></p>
+          <div id="dbScript"></div>
+          <div id="dbStory" hidden></div>
         </section>
       </div>
       <div class="dash-help" id="dashSim" hidden>
@@ -4127,10 +4173,10 @@
     $('dashPot').append($('pot'));
     $('dashControls').append(footer);
     const showTab = tab => {
-      if (!['overview', 'help', 'events', 'answers', 'sandboxes', 'logs', 'sim'].includes(tab)) tab = 'overview';
+      if (!['overview', 'help', 'events', 'answers', 'sandboxes', 'logs', 'sim', 'debrief'].includes(tab)) tab = 'overview';
       $('dashPot').hidden = tab !== 'overview';
       $('dashOvCol').hidden = tab !== 'overview';
-      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes', 'logs', 'sim']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
+      for (const t of ['overview', 'help', 'events', 'answers', 'sandboxes', 'logs', 'sim', 'debrief']) document.body.classList.toggle(`dash-tab-${t}`, t === tab);
       $('dashHelp').hidden = tab !== 'help';
       $('dashEvents').hidden = tab !== 'events';
       $('dashAnswers').hidden = tab !== 'answers';
@@ -4138,6 +4184,8 @@
       $('dashLogs').hidden = tab !== 'logs';
       $('dashSim').hidden = tab !== 'sim';
       if (tab === 'sim') renderPotSim();
+      $('dashDebrief').hidden = tab !== 'debrief';
+      if (tab === 'debrief') loadDebrief();
       $('dashNav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
       store.set('ctf-dash-tab', tab);
       renderHelp();
@@ -4744,6 +4792,174 @@
     };
   })();
 
+  // ---- Debrief tab: the Round Table script and the story (narrative.md), read by the server from the folder
+  // named by this CTF's `debrief` setting. Dashboard only. `var`, because showTab can open this tab on load
+  // before this code has run.
+  var dbDocs = null, dbView = 'script', dbDone = null, dbLoading = false;
+  function dbInline(text) {
+    // Code spans first, so nothing inside them is read as bold or a link.
+    return String(text).split(/(`[^`]*`)/).map(part => {
+      if (part.length > 1 && part.startsWith('`') && part.endsWith('`')) return `<code>${esc(part.slice(1, -1))}</code>`;
+      return esc(part)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        .replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    }).join('');
+  }
+  function dbMarkdown(src) {
+    const lines = String(src).replace(/\r/g, '').split('\n'), out = [], lists = [];
+    let para = [], blank = false;
+    const flush = () => { if (para.length) { out.push(`<p>${dbInline(para.join(' '))}</p>`); para = []; } };
+    const closeTo = indent => {
+      while (lists.length && lists[lists.length - 1].indent > indent) { const l = lists.pop(); out.push(`</li></${l.tag}>`); }
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const fence = line.match(/^(\s*)```/);
+      if (fence) {
+        flush();
+        const ind = fence[1].length, body = [];
+        if (!(lists.length && ind > lists[lists.length - 1].indent)) closeTo(-1);
+        while (++i < lines.length && !/^\s*```/.test(lines[i])) body.push(lines[i].slice(Math.min(ind, lines[i].search(/\S|$/))));
+        out.push(`<pre><code>${esc(body.join('\n'))}</code></pre>`);
+        continue;
+      }
+      if (!line.trim()) { flush(); blank = true; continue; }
+      const wasBlank = blank; blank = false;
+      const h = line.match(/^(#{1,6})\s+(.*)$/);
+      if (h) { flush(); closeTo(-1); const n = Math.min(h[1].length + 1, 4); out.push(`<h${n}>${dbInline(h[2])}</h${n}>`); continue; }
+      const li = line.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+      if (li) {
+        flush();
+        const indent = li[1].length, tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+        closeTo(indent);
+        const top = lists[lists.length - 1];
+        if (top && top.indent === indent) out.push('</li>');
+        else lists.push({ indent, tag }), out.push(`<${tag}>`);
+        out.push(`<li>${dbInline(li[3])}`);
+        continue;
+      }
+      if (lists.length && (/^\s/.test(line) || !wasBlank)) { out.push(' ' + dbInline(line.trim())); continue; }
+      closeTo(-1);
+      para.push(line.trim());
+    }
+    flush(); closeTo(-1);
+    return out.join('');
+  }
+  // narrative.md with each ### stage folded into its own section.
+  function dbStory(src) {
+    const parts = [];
+    let cur = { title: null, lines: [] };
+    for (const line of String(src).replace(/\r/g, '').split('\n')) {
+      const h3 = line.match(/^###\s+(.*)$/);
+      if (h3 || /^##?\s/.test(line)) { parts.push(cur); cur = { title: h3 ? h3[1] : null, lines: h3 ? [] : [line] }; }
+      else cur.lines.push(line);
+    }
+    parts.push(cur);
+    return parts.map(p => p.title == null ? dbMarkdown(p.lines.join('\n'))
+      : `<details><summary>${dbInline(p.title)}</summary>${dbMarkdown(p.lines.join('\n'))}</details>`).join('');
+  }
+  // The Round Table section of briefing.md, as numbered questions.
+  function dbRoundTable(src) {
+    const lines = String(src).replace(/\r/g, '').split('\n');
+    const start = lines.findIndex(l => /^##\s+The Round Table/i.test(l));
+    if (start < 0) return null;
+    let end = lines.findIndex((l, i) => i > start && /^##\s/.test(l));
+    if (end < 0) end = lines.length;
+    const heading = lines[start].replace(/^##\s+/, ''), intro = [], after = [], items = [];
+    for (const l of lines.slice(start + 1, end)) {
+      const m = l.match(/^(\d+)\.\s+(.*)$/);
+      if (m) items.push({ n: m[1], text: m[2] });
+      else if (items.length && /^\s+\S/.test(l)) items[items.length - 1].text += ' ' + l.trim();
+      else (items.length ? after : intro).push(l);
+    }
+    return { heading, intro: intro.join('\n'), after: after.join('\n'), items };
+  }
+  function dbStageFor(label) {
+    const norm = s => s.toLowerCase().replace(/^the\s+/, '').trim();
+    const key = norm(label);
+    const i = GAME.stages.findIndex(s => norm(s) === key);
+    return i < 0 ? null : i;
+  }
+  function renderDebrief() {
+    if (!dbDone) dbDone = new Set();
+    const src = $('dbSource');
+    $('dbViewScript').classList.toggle('on', dbView === 'script');
+    $('dbViewStory').classList.toggle('on', dbView === 'story');
+    $('dbScript').hidden = dbView !== 'script';
+    $('dbStory').hidden = dbView !== 'story';
+    if (!dbDocs) { src.textContent = dbLoading ? 'Loading…' : ''; return; }
+    if (dbDocs.error) {
+      src.textContent = dbDocs.error;
+      $('dbScript').innerHTML = $('dbStory').innerHTML = '';
+      return;
+    }
+    const files = dbDocs.files || {};
+    src.textContent = `From ${dbDocs.folder}. Read fresh each time you open this tab or press Reload; click a question to mark it asked.`;
+    // Story
+    $('dbStory').innerHTML = files['narrative.md'] == null
+      ? '<p class="help-note">No narrative.md in that folder.</p>'
+      : `<div class="db-md">${dbStory(files['narrative.md'])}</div>`;
+    // Round Table, with each stage's team answers under its question
+    const rt = files['briefing.md'] == null ? null : dbRoundTable(files['briefing.md']);
+    if (!rt) {
+      $('dbScript').innerHTML = `<p class="help-note">${files['briefing.md'] == null ? 'No briefing.md in that folder.' : 'briefing.md has no "## The Round Table" section.'}</p>`;
+      return;
+    }
+    renderAnswers(true);
+    const byStage = new Map();
+    for (const a of lastAnswers) { if (a.stage == null) continue; if (!byStage.has(a.stage)) byStage.set(a.stage, []); byStage.get(a.stage).push(a); }
+    $('dbScript').innerHTML = `<div class="db-md"><h2>${dbInline(rt.heading)}</h2>${dbMarkdown(rt.intro)}</div>` +
+      rt.items.map(q => {
+        const m = q.text.match(/^\*\*(.+?)\*\*\s*(.*)$/);
+        const label = m ? m[1].replace(/[:.]\s*$/, '') : '';
+        const body = m ? m[2] : q.text;
+        const stage = label ? dbStageFor(label) : null;
+        const ans = stage == null ? [] : (byStage.get(stage) || []);
+        const done = dbDone.has(q.n);
+        return `<div class="db-q${done ? ' done' : ''}" data-q="${esc(q.n)}">
+          <div class="db-q-head"><span class="db-q-num">${esc(q.n)}</span><span class="db-q-label">${dbInline(label || '')}</span>
+            <span class="db-q-tick">${done ? '✓ asked' : 'click when asked'}</span></div>
+          <div class="db-q-body">${dbInline(body)}</div>
+          ${stage == null ? '' : `<details class="db-q-ans"${ans.length ? ' open' : ''}><summary>Teams' answers, ${esc(GAME.label(stage))} · ${ans.length}</summary>
+            ${ans.length ? `<div class="ans-list">${ans.map(a => `<div class="ans-card"><div class="ans-who"><span>${esc(displayName(a.p))}</span><small>${clock(a.t)}</small></div>
+              <div class="ans-text">${esc(a.text)}</div></div>`).join('')}</div>` : '<p class="help-note">None yet.</p>'}</details>`}
+        </div>`;
+      }).join('') + `<div class="db-md">${dbMarkdown(rt.after)}</div>`;
+  }
+  async function loadDebrief() {
+    if (view !== 'dashboard') return;
+    dbLoading = true;
+    renderDebrief();
+    try {
+      const res = await fetch('debrief', { cache: 'no-store' });
+      dbDocs = res.ok ? await res.json() : { error: res.status === 404 ? 'This server has no debrief endpoint (restart serve.py), or the CTF is gone.' : `The server said ${res.status}.` };
+    } catch (e) {
+      dbDocs = { error: 'Could not reach the server for the debrief notes. Opened as a file? This tab needs serve.py.' };
+    }
+    dbLoading = false;
+    renderDebrief();
+  }
+  (function initDebrief() {
+    if (!$('dashDebrief')) return;
+    $('dbViewScript').onclick = () => { dbView = 'script'; renderDebrief(); };
+    $('dbViewStory').onclick = () => { dbView = 'story'; renderDebrief(); };
+    $('dbReload').onclick = () => loadDebrief();
+    $('dbBig').onclick = () => {
+      $('dashDebrief').classList.toggle('big');
+      $('dbBig').textContent = $('dashDebrief').classList.contains('big') ? 'Normal text' : 'Larger text';
+    };
+    $('dbScript').addEventListener('click', e => {
+      if (e.target.closest('a, summary, .db-q-ans')) return;
+      const q = e.target.closest('.db-q');
+      if (!q) return;
+      if (!dbDone) dbDone = new Set();
+      dbDone.has(q.dataset.q) ? dbDone.delete(q.dataset.q) : dbDone.add(q.dataset.q);
+      renderDebrief();
+    });
+    // Teams' answers keep arriving during the Round Table.
+    setInterval(() => { if (!$('dashDebrief').hidden && dbDocs && dbView === 'script') renderDebrief(); }, 30000);
+  })();
 })();
 </script>
 </body>

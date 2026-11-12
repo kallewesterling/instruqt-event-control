@@ -22,6 +22,7 @@ It runs on the facilitator's laptop. Python standard library only, no build step
   - **Sandboxes:** each sandbox's state, from the log
   - **Logs:** the raw Instruqt lines
   - **Pot simulator:** what a room of a given size is likely to spend
+  - **Debrief:** the Round Table script (the `## The Round Table` section of a `briefing.md`) with each stage's team answers under its question, and the story (`narrative.md`) with one folding section per stage. Both are read fresh from the folder set with `python3 ctf.py set <slug> debrief=<folder>`; only those two files are ever read
 - **Replays and reports.** A recorded event can be replayed at speed, and exported as a report of what every
   participant did.
 
