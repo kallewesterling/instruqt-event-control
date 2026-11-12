@@ -1026,6 +1026,8 @@
   .db-md details { border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; margin: 8px 0; }
   .db-md details[open] { padding-bottom: 10px; }
   .db-md summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+  .db-filter { width: 100%; max-width: 980px; box-sizing: border-box; font: inherit; font-size: 15px; padding: 8px 12px; margin: 4px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); color: inherit; }
+  .db-md details.db-hit { border-color: var(--cyan); }
   .db-q { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; max-width: 980px; }
   .db-q.done { opacity: .5; }
   .db-q-head { display: flex; gap: 12px; align-items: baseline; cursor: pointer; }
@@ -1575,11 +1577,16 @@
           <h2><span>Debrief</span>
             <span class="ans-tools"><button type="button" id="dbViewScript" class="on">Round Table</button>
             <button type="button" id="dbViewStory">The story</button>
+            <button type="button" id="dbViewQs">Likely questions</button>
             <button type="button" id="dbBig">Larger text</button>
             <button type="button" id="dbReload">Reload</button></span></h2>
           <p class="help-note" id="dbSource"></p>
           <div id="dbScript"></div>
           <div id="dbStory" hidden></div>
+          <div id="dbQs" hidden>
+            <input type="search" id="dbQsFilter" class="db-filter" placeholder="Filter questions: type a word (Docker, VEX, price, CRA...)" autocomplete="off">
+            <div id="dbQsBody"></div>
+          </div>
         </section>
       </div>
       <div class="dash-help" id="dashSim" hidden>
@@ -4888,6 +4895,8 @@
     $('dbViewStory').classList.toggle('on', dbView === 'story');
     $('dbScript').hidden = dbView !== 'script';
     $('dbStory').hidden = dbView !== 'story';
+    $('dbViewQs').classList.toggle('on', dbView === 'qs');
+    $('dbQs').hidden = dbView !== 'qs';
     if (!dbDocs) { src.textContent = dbLoading ? 'Loading…' : ''; return; }
     if (dbDocs.error) {
       src.textContent = dbDocs.error;
@@ -4900,6 +4909,11 @@
     $('dbStory').innerHTML = files['narrative.md'] == null
       ? '<p class="help-note">No narrative.md in that folder.</p>'
       : `<div class="db-md">${dbStory(files['narrative.md'])}</div>`;
+    // Likely questions: every ### question folds; the filter opens the matches and hides the rest.
+    $('dbQsBody').innerHTML = files['likely-questions.md'] == null
+      ? '<p class="help-note">No likely-questions.md in that folder.</p>'
+      : `<div class="db-md">${dbStory(files['likely-questions.md'])}</div>`;
+    dbFilterQs();
     // Round Table, with each stage's team answers under its question
     const rt = files['briefing.md'] == null ? null : dbRoundTable(files['briefing.md']);
     if (!rt) {
@@ -4927,6 +4941,16 @@
         </div>`;
       }).join('') + `<div class="db-md">${dbMarkdown(rt.after)}</div>`;
   }
+  function dbFilterQs() {
+    const box = $('dbQsFilter');
+    const terms = (box ? box.value : '').toLowerCase().split(/\s+/).filter(Boolean);
+    $('dbQsBody').querySelectorAll('details').forEach(d => {
+      const hit = terms.length && terms.every(t => d.textContent.toLowerCase().includes(t));
+      d.hidden = terms.length > 0 && !hit;
+      d.classList.toggle('db-hit', !!hit);
+      if (terms.length) d.open = !!hit;
+    });
+  }
   async function loadDebrief() {
     if (view !== 'dashboard') return;
     dbLoading = true;
@@ -4944,6 +4968,8 @@
     if (!$('dashDebrief')) return;
     $('dbViewScript').onclick = () => { dbView = 'script'; renderDebrief(); };
     $('dbViewStory').onclick = () => { dbView = 'story'; renderDebrief(); };
+    $('dbViewQs').onclick = () => { dbView = 'qs'; renderDebrief(); };
+    $('dbQsFilter').addEventListener('input', dbFilterQs);
     $('dbReload').onclick = () => loadDebrief();
     $('dbBig').onclick = () => {
       $('dashDebrief').classList.toggle('big');

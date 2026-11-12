@@ -54,12 +54,12 @@ CHILDREN = []
 # Changing any of these means a different stream or replay, so the CTF's pages start over.
 RESTART_KEYS = ("mode", "track", "since", "replay", "speed", "countdown", "minutes", "game")
 
-DEBRIEF_FILES = ("narrative.md", "briefing.md")
+DEBRIEF_FILES = ("narrative.md", "briefing.md", "likely-questions.md")
 
 
 def debrief_docs(ctf):
     """The facilitator's debrief notes for the dashboard's Debrief tab, read fresh from the folder named
-    by the CTF's `debrief` setting. Only these two files are ever read, whatever the folder holds."""
+    by the CTF's `debrief` setting. Only these three files are ever read, whatever the folder holds."""
     folder = str(ctf.get("debrief") or "").strip()
     out = {"folder": folder, "files": {}, "error": None}
     if not folder:
