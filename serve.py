@@ -216,7 +216,8 @@ class Hub:
             self._broadcast("ctfs", ctfs)
 
     def set_setting(self, key, value, origin=None):
-        ctfdb.set_setting(self.slug, key, value)
+        """A setting saved from a page: the dashboard, or a board screen."""
+        ctfdb.set_setting(self.slug, key, value, source="dashboard")
         with self.lock:
             if value is None:
                 self.settings.pop(key, None)
@@ -807,10 +808,10 @@ def start_run_replay(slug):
     target = replay_slug(slug)
     config = {k: source[k] for k in ("title", "subtitle", "event", "game", "pot", "cards")}
     config.update(mode="replay", replay=RECORDED + slug, speed=20, countdown="", minutes=source["minutes"])
-    ctf = ctfdb.update_ctf(target, config) if ctfdb.get_ctf(target) else ctfdb.create_ctf(target, config)
+    ctf = ctfdb.update_ctf(target, config, source="import") if ctfdb.get_ctf(target) else ctfdb.create_ctf(target, config)
     settings = ctfdb.get_settings(slug)
     for key in {*REPLAY_SETTINGS, *(k for k in settings if k.startswith("ctf-link-"))}:
-        ctfdb.set_setting(target, key, settings.get(key))
+        ctfdb.set_setting(target, key, settings.get(key), source="import")
     ctfdb.copy_purchases(slug, target)
     return ctf
 
@@ -845,7 +846,7 @@ def export(hub, body):
     folder, zip_path, data = ctf_report.package(report, ROOT / "reports" / f"{hub.slug}-{stamp}",
                                                 body.get("title") or hub.cfg["title"],
                                                 body.get("event") or hub.cfg["event"], saved, merges,
-                                                body.get("replay"))
+                                                body.get("replay"), ctfdb.history(hub.slug))
     hub.log(f"[export] {len(report['players'])} participants -> {zip_path}")
     return zip_path.name, data
 
@@ -853,7 +854,7 @@ def export(hub, body):
 def pot_action(ev, body):
     hub, action = ev.hub, body.get("action")
     if action == "toggle":
-        hub.set_config(ctfdb.update_ctf(hub.slug, {"pot": {"enabled": bool(body.get("enabled"))}}))
+        hub.set_config(ctfdb.update_ctf(hub.slug, {"pot": {"enabled": bool(body.get("enabled"))}}, source="dashboard"))
         return hub.pot
     if not hub.cfg["pot"]["enabled"]:
         raise ValueError("The pot is switched off for this CTF.")
@@ -947,6 +948,8 @@ def make_handler(manager):
             if slug and rest == "/events":
                 ev = manager.get(slug)
                 return self.events(ev) if ev else self.send_error(404)
+            if slug and rest == "/history":
+                return self.json_reply(ctfdb.history(slug, 300)) if ctfdb.get_ctf(slug) else self.send_error(404)
             if slug and rest == "/debrief":
                 ctf = ctfdb.get_ctf(slug)
                 return self.json_reply(debrief_docs(ctf)) if ctf else self.send_error(404)
@@ -999,7 +1002,7 @@ def make_handler(manager):
                     ctfdb.set_meta("current", slug)
                     return self.reply(204)
                 if rest == "/config":
-                    ctf = ctfdb.update_ctf(slug, body.get("changes") or {})
+                    ctf = ctfdb.update_ctf(slug, body.get("changes") or {}, source="dashboard")
                     manager.reconcile()
                     return self.json_reply(ctf)
                 if rest == "/export":
@@ -1067,7 +1070,7 @@ def define_ctf(args):
     if args.no_pot:
         changes["pot"] = {"enabled": False}
     if ctfdb.get_ctf(slug):
-        ctf = ctfdb.update_ctf(slug, changes) if changes else ctfdb.get_ctf(slug)
+        ctf = ctfdb.update_ctf(slug, changes, source="import") if changes else ctfdb.get_ctf(slug)
     else:
         ctf = ctfdb.create_ctf(slug, changes)
         print(f"Added the CTF {slug} to {ctfdb.DB_PATH.name}", flush=True)

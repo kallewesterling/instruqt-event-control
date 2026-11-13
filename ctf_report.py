@@ -14,6 +14,8 @@ It writes a folder and a .zip with the same contents:
     attempts.csv       every check a participant pressed, with its result and exact message
     timeline.csv       every step of every workflow (lab started, stage opened, check, skip, ...)
     log.txt            the raw log lines the report was built from
+    settings-history.csv  every change to the CTF's settings (pot, countdown, links...), when and from where
+                       (for a CTF in ctf.db; the same as `ctf.py history`)
     names.json         the names used, so the report can be rebuilt later (not with --anonymize)
 
 Names come from an Instruqt activity report (names.csv), names serve.py saw from a CTF's invites
@@ -588,7 +590,24 @@ def font_face(family, weight, file):
     return f"@font-face{{font-family:'{family}';font-weight:{weight};src:url(data:font/woff2;base64,{data}) format('woff2')}}"
 
 
-def report_html(report, title, event_name, files):
+def history_section(history):
+    """The settings changes, oldest first, as the report's own section; nothing when there were none."""
+    if not history:
+        return ""
+    import ctfdb
+
+    e = html.escape
+    rows = "".join(f"<tr><td>{e(local(r['t'], True))}</td><td>{e(r['source'])}</td><td><code>{e(r['key'])}</code></td>"
+                   f"<td>{e(ctfdb.shown(r['old']))}</td><td>{e(ctfdb.shown(r['new']))}</td></tr>" for r in reversed(history))
+    return f'''
+<h2>Settings changes</h2>
+<p class="small">Every change to this CTF's settings, oldest first: "cli" is ctf.py, "dashboard" the dashboard's Settings
+dialog, toggles and screen settings, "import" a CTF filled in from elsewhere. Also in settings-history.csv.</p>
+<table><thead><tr><th>Time</th><th>From</th><th>Setting</th><th>Was</th><th>Now</th></tr></thead><tbody>{rows}</tbody></table>
+'''
+
+
+def report_html(report, title, event_name, files, history=None):
     e = html.escape
     g = report["game"]
     players, stats = report["players"], stage_stats(report["players"], g)
@@ -759,7 +778,7 @@ a {{ color:var(--accent); text-decoration:none; }}
 <h2>Every participant's workflow</h2>
 <p class="small">Click a participant to see every step they took, in order. Times are {e(zone)}.</p>
 {"".join(cards)}
-
+{history_section(history)}
 <h2>About this report</h2>
 <div class="about"><p>Built from {len(entries)} Instruqt log lines on {datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")}.
 Instruqt logs each Setup, Check and Skip a participant triggers, and the check scripts print the message the participant saw; this report reads those.
@@ -769,11 +788,12 @@ A restarted lab is joined to the participant's first one when merges.json says s
 
 
 def package(report, out_dir, title="Operation Lighthouse", event_name="Capture the Flag", names_used=None, merges=None,
-            replay=None):
+            replay=None, history=None):
     """Write the report folder and a zip next to it; returns (folder, zip path, zip bytes).
 
     `replay` (the countdown and what was on screen) is saved as replay.json, which
     `serve.py --replay <folder>` reads to play the event back the way it looked.
+    `history` (ctfdb.history, newest first) is saved oldest first as settings-history.csv, and shown in the report.
     """
     out_dir = Path(out_dir)
     files = write_csvs(report)
@@ -784,8 +804,17 @@ def package(report, out_dir, title="Operation Lighthouse", event_name="Capture t
         files["merges.json"] = json.dumps(merges, indent=2) + "\n"
     if replay:
         files["replay.json"] = json.dumps(replay, indent=2, ensure_ascii=False) + "\n"
+    if history:
+        import ctfdb
+
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["time_utc", "time_local", "source", "key", "old", "new"])
+        for r in reversed(history):
+            w.writerow([r["t"], local(r["t"], True), r["source"], r["key"], ctfdb.shown(r["old"]), ctfdb.shown(r["new"])])
+        files["settings-history.csv"] = buf.getvalue()
     names = ["report.html"] + list(files)
-    files = {"report.html": report_html(report, title, event_name, names), **files}
+    files = {"report.html": report_html(report, title, event_name, names, history), **files}
 
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
@@ -909,7 +938,8 @@ def main():
     title = args.title or (ctf["title"] if ctf else "Operation Lighthouse")
     event = args.event or (ctf["event"] if ctf else "Capture the Flag")
     folder, zip_path, _ = package(report, out, title, event,
-                                  None if args.anonymize else names_to_save(report, names), merges)
+                                  None if args.anonymize else names_to_save(report, names), merges,
+                                  history=ctfdb.history(ctf["slug"]) if ctf else None)
     print(f"Read {len(report['entries'])} log lines from {', '.join(sources)}")
     print(f"Names from {', '.join(map(str, name_files)) or 'nowhere (players are numbered)'}")
     print(f"{len(report['players'])} participants" + (f", {report['hidden']} hidden" if report["hidden"] else ""))

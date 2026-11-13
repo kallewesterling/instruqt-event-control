@@ -20,7 +20,7 @@ It runs on the facilitator's laptop. Python standard library only, no build step
   - **Event log:** flags and bonus checks, with when Check was pressed
   - **Answers:** what teams wrote for the debrief
   - **Sandboxes:** each sandbox's state, from the log
-  - **Logs:** the raw Instruqt lines
+  - **Logs:** the raw Instruqt lines, and the settings history
   - **Pot simulator:** what a room of a given size is likely to spend
   - **Debrief:** the Round Table script (the `## The Round Table` section of a `briefing.md`) with each stage's team answers under its question, the story (`narrative.md`) with one folding section per stage, and likely audience questions (`likely-questions.md`) with a filter box. All three are read fresh from the folder set with `python3 ctf.py set <slug> debrief=<folder>`; only those three files are ever read
 - **Replays and reports.** A recorded event can be replayed at speed, and exported as a report of what every
@@ -92,6 +92,15 @@ Then open <http://localhost:8000/> for the board, and add `?view=dashboard` for 
 
 7. Afterwards, export a report from the dashboard ("Export report") or with `python3 ctf_report.py`, and keep
    a replayable copy with `python3 ctf.py dump riptide-demo runs/riptide-demo`.
+
+### Settings history
+
+Every change to a CTF's settings is kept in `ctf.db` with its time and where it came from: `cli` (`ctf.py`),
+`dashboard` (the Settings dialog, the toggles and the screen settings) or `import` (serve.py's own options, or a
+replay made from a recorded run). Nested values are kept one by one, like `pot.gold`. Things the board saves by
+itself, such as the countdown and check-ins, are left out (the list is in `ctfdb.py`). See it with
+`python3 ctf.py history riptide-demo` (newest first, local times), under the logs on the dashboard's Logs tab,
+or in the exported report, which has a "Settings changes" section and `settings-history.csv`.
 
 ## Files
 

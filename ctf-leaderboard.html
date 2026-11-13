@@ -1108,10 +1108,16 @@
   .log-table tr.sys td { color: var(--cyan); }
   .log-table tr.sys.error td { color: var(--orange-text); }
   .log-table tr.fresh td { animation: log-fresh 1.2s ease-out; }
+  /* Settings history, under the logs: what changed in the CTF's settings, and from where. */
+  .hist-table td { font: 12.5px/1.45 var(--mono); vertical-align: top; }
+  .hist-table td.hist-v { overflow-wrap: anywhere; color: var(--text-soft); }
+  .hist-table td.hist-src { color: var(--muted); white-space: nowrap; }
   @keyframes log-fresh { from { background: rgb(98 38 251 / .25); } }
   .event-log td small { color: var(--muted); font-size: 12px; }
   .event-log td.time small { display: block; font-size: 11px; }
   .event-log .ev-who { font-weight: 600; }
+  .event-log .ev-who .log-box { display: block; font: 400 11px var(--mono); color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .event-log .ev-who .log-box:hover { color: var(--cyan); }
   .event-log .ev-tag { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
   .event-log .ontime .ev-tag { color: var(--lime); }
   .event-log .grace .ev-tag { color: var(--yellow); }
@@ -1570,6 +1576,18 @@
           <p class="help-note">Newest first, the last 400 lines that match. These are the lines <code>instruqt track logs</code> sends
             for this CTF's tracks (in a replay, the recorded ones as they play back); "Connection" rows are what the server said
             about the stream itself.</p>
+        </section>
+        <section class="help-panel" id="histPanel">
+          <h2><span>Settings history · <b id="histCount">0</b> changes</span>
+            <span class="log-tools"><button type="button" id="histReload" title="Read the history again">Reload</button></span></h2>
+          <div class="help-grid-wrap"><table class="event-log hist-table">
+            <thead><tr><th>Time</th><th>From</th><th>Setting</th><th>Was</th><th>Now</th></tr></thead>
+            <tbody id="histRows"></tbody>
+          </table></div>
+          <p class="help-note">Newest first, the last 300. Every change to this CTF's config and screen settings: "cli" is
+            <code>ctf.py</code>, "dashboard" the Settings dialog, toggles and screen settings, "import" a CTF filled in from
+            elsewhere. The countdown, check-ins and other things the board saves by itself aren't kept. All of it:
+            <code>python3 ctf.py history &lt;slug&gt;</code>.</p>
         </section>
       </div>
       <div class="dash-help" id="dashDebrief" hidden>
@@ -2151,6 +2169,12 @@
           events.push({ id: p.id, kind: 'flag', s, t, pressed: p.checkAt });
         }
         else p.checks[s]--; // replayed in a restarted sandbox, so not a failed check
+        // Passing a stage moves the player on to the next one in the same lab, even if Instruqt's log drops that
+        // stage's "Setting up" line, and even if they opened another lab's sandbox in the meantime.
+        if (s + 1 < GAME.stages.length && GAME.labOf[s + 1] === GAME.labOf[s] && p.stage !== s + 1) {
+          p.stage = s + 1; p.stageAt = t;
+          box.stage = s + 1;
+        }
       } else if ((r = m.match(/^check-\S+: FAIL: (.*)$/))) {
         if (p.checking !== null) p.fails[p.checking] = { msg: r[1], t };
         noteAction(p, t, 'fail', `Check failed: ${r[1]}`);
@@ -2186,7 +2210,8 @@
         done: p.sandbox in p.bonusBySandbox,
         bonusCount: bonusPoints(p.bonus?.items),
         elapsed: lastCapture === null ? Infinity : (lastCapture - p.start) / 1000,
-        hidden: aliases[p.id] === '-' || (!includeStaff && (EXCLUDE_EMAIL.some(rx => rx.test(info.email || '')) || /^test$/i.test(info.company || '')))
+        // A staff account you've renamed is one you want on the board, so a name overrides the staff rule.
+        hidden: aliases[p.id] === '-' || (!includeStaff && !aliases[p.id] && (EXCLUDE_EMAIL.some(rx => rx.test(info.email || '')) || /^test$/i.test(info.company || '')))
       };
     });
     // Bonus A: the smallest image among the players on the board earns one more point; ties share it.
@@ -2830,11 +2855,15 @@
   function renderLogs(force) {
     if (view !== 'dashboard' || $('dashLogs').hidden || (logPaused && !force)) return;
     const q = $('logFilter').value.trim().toLowerCase();
-    const people = new Map([...helpPlayers, ...helpHidden].map(p => [p.id, p]));
-    const who = id => { const p = people.get(id); return p ? displayName(p) : id; };
-    const rows = entries.map(e => ({ t: Date.parse(e.t), who: who(e.p), s: e.s || '', m: e.m || '' }))
-      .concat(connLog.map(c => ({ t: c.t, who: 'Connection', s: '', m: c.message, sys: c.state })));
-    const match = q ? rows.filter(r => `${r.who} ${r.s} ${r.m}`.toLowerCase().includes(q)) : rows;
+    // Every sandbox maps to its player (a player joined by email has several), and to its lab.
+    const people = new Map();
+    for (const p of [...helpPlayers, ...helpHidden]) { people.set(p.id, p); for (const b of p.boxes || []) people.set(b, p); }
+    const labs = logSandboxLabs();
+    const who = id => { const p = people.get(id); return p ? displayName(p) : ''; };
+    const boxLabel = id => { const l = labs.get(id); return l == null || !GAME.multi ? id : `${id} · ${GAME.labs[l].name.split(':')[0]}`; };
+    const rows = entries.map(e => ({ t: Date.parse(e.t), who: who(e.p), box: e.p ? boxLabel(e.p) : '', id: e.p || '', s: e.s || '', m: e.m || '' }))
+      .concat(connLog.map(c => ({ t: c.t, who: 'Connection', box: '', id: '', s: '', m: c.message, sys: c.state })));
+    const match = q ? rows.filter(r => `${r.who} ${r.box} ${r.s} ${r.m}`.toLowerCase().includes(q)) : rows;
     match.sort((a, b) => b.t - a.t);
     const shown = match.slice(0, 400);
     const key = `${q}|${match.length}|${shown[0]?.t}|${people.size}`;
@@ -2846,11 +2875,56 @@
     const [state, message] = lastStatus;
     $('logConn').innerHTML = `<span class="dot ${esc(state)}"></span>${esc(message || 'Not connected')}`;
     $('logRows').innerHTML = shown.map(r => `<tr class="${r.sys ? `sys ${esc(r.sys)}` : ''}${prevNewest && r.t > prevNewest ? ' fresh' : ''}">
-        <td class="time">${clockSec(r.t)}</td><td class="ev-who">${esc(r.who)}</td><td class="log-s">${esc(r.s)}</td>
+        <td class="time">${clockSec(r.t)}</td><td class="ev-who">${esc(r.who || r.id)}${r.who && r.box ? `<small class="log-box" data-box="${esc(r.id)}" title="Click to show only this sandbox">${esc(r.box)}</small>` : ''}</td><td class="log-s">${esc(r.s)}</td>
         <td class="log-m">${esc(r.m)}</td></tr>`).join('') ||
       `<tr><td colspan="4" class="log-m">${q ? 'No lines match the filter.' : 'No log lines yet.'}</td></tr>`;
   }
+  // Which lab each sandbox is in, from the stage names its setup prints (cached until new lines arrive).
+  let logLabsKey = '', logLabsMap = new Map();
+  function logSandboxLabs() {
+    const k = `${entries.length}:${entries[0]?.t}`;
+    if (logLabsKey === k) return logLabsMap;
+    const m = new Map();
+    for (const e of entries) {
+      const r = (e.m || '').match(/^setup-\S+: === Setting up Stage (\d+)(?::\s*([^=]*?))?\s*(?:===.*)?$/);
+      if (!r || !e.p) continue;
+      const lab = GAME.labFor(+r[1], r[2] || '', m.get(e.p));
+      if (lab !== null) m.set(e.p, lab);
+    }
+    logLabsKey = k; logLabsMap = m;
+    return m;
+  }
+  $('logRows').addEventListener('click', e => {
+    const b = e.target.closest('.log-box');
+    if (!b) return;
+    $('logFilter').value = b.dataset.box;
+    renderLogs(true);
+  });
   $('logFilter').addEventListener('input', () => renderLogs(true));
+
+  // ---------- Settings history (on the Logs tab) ----------
+  // Read from the server when the tab opens, and again shortly after a config or setting change arrives.
+  // Opened as a file there is no server, so no history.
+  let histTimer = null;
+  const histShown = v => v === null || v === undefined ? '(unset)' : typeof v === 'string' ? (v || '""') : JSON.stringify(v);
+  const histTime = t => `${new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${clockSec(t)}`;
+  async function loadHistory() {
+    if (!BOOT || view !== 'dashboard' || $('dashLogs').hidden) return;
+    try {
+      const res = await fetch('history', { cache: 'no-store' });
+      if (!res.ok) throw new Error((await res.text()) || `the server said ${res.status}`);
+      const rows = await res.json();
+      $('histCount').textContent = rows.length;
+      $('histRows').innerHTML = rows.map(r => `<tr><td class="time">${esc(histTime(r.t))}</td><td class="hist-src">${esc(r.source)}</td>
+        <td class="ev-who">${esc(r.key)}</td><td class="hist-v">${esc(histShown(r.old))}</td><td class="hist-v">${esc(histShown(r.new))}</td></tr>`).join('') ||
+        '<tr><td colspan="5" class="hist-v">No changes recorded yet.</td></tr>';
+    } catch (err) {
+      $('histRows').innerHTML = `<tr><td colspan="5" class="hist-v">Couldn't read the history: ${esc(err.message)}</td></tr>`;
+    }
+  }
+  function scheduleHistory() { clearTimeout(histTimer); histTimer = setTimeout(loadHistory, 600); }
+  $('histPanel').hidden = !BOOT;
+  $('histReload').onclick = loadHistory;
   $('logPause').onclick = () => {
     logPaused = !logPaused;
     $('logPause').textContent = logPaused ? 'Resume' : 'Pause';
@@ -3332,12 +3406,13 @@
       potChanged();
     });
     es.addEventListener('clock', ev => setReplayClock(JSON.parse(ev.data)));
-    es.addEventListener('config', ev => applyConfig(JSON.parse(ev.data)));
+    es.addEventListener('config', ev => { applyConfig(JSON.parse(ev.data)); scheduleHistory(); });
     es.addEventListener('ctfs', ev => fillCtfs(JSON.parse(ev.data)));
     es.addEventListener('settings', ev => Object.entries(JSON.parse(ev.data)).forEach(([k, v]) => settingArrived(k, v)));
     es.addEventListener('setting', ev => {
       const { key, value, from } = JSON.parse(ev.data);
       if (from !== CLIENT) settingArrived(key, value);
+      scheduleHistory();
     });
     es.addEventListener('signal', ev => {
       const s = JSON.parse(ev.data);
@@ -4213,6 +4288,7 @@
       renderAnswers(true);
       renderSandboxes(true);
       renderLogs(true);
+      if (tab === 'logs') loadHistory();
       renderOverview();
     };
     $('ovNeedsAll').onclick = () => showTab('help');

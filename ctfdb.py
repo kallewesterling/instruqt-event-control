@@ -2,6 +2,8 @@
 
 One SQLite file (ctf.db next to this file, or $CTF_DB) holds any number of CTFs, so several can run side by side
 with different settings. Each CTF is a row in `ctfs` with a JSON config; everything else is keyed by its slug.
+Every change to a CTF's config or screen settings is also written to `changes`, so after an event it shows what
+changed, when, and from where (`ctf.py history <slug>`).
 Only the standard library is used.
 """
 import csv
@@ -37,7 +39,23 @@ CREATE TABLE IF NOT EXISTS purchases (
 CREATE INDEX IF NOT EXISTS purchases_by_ctf ON purchases (ctf, id);
 CREATE TABLE IF NOT EXISTS settings (ctf TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (ctf, key));
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ctf TEXT NOT NULL, t TEXT NOT NULL, source TEXT NOT NULL,
+    key TEXT NOT NULL, old TEXT, new TEXT
+);
+CREATE INDEX IF NOT EXISTS changes_by_ctf ON changes (ctf, id);
 """
+# Where a change came from: ctf.py, the dashboard (its Settings dialog, toggles and screen settings), or a CTF being
+# filled in from elsewhere (serve.py's own options, or a replay made from a recorded run).
+SOURCES = ("cli", "dashboard", "import")
+# Screen settings the page saves by itself while the board runs, so they aren't kept in the history:
+#   ctf-timer       the countdown, saved again when it starts, stops and runs out
+#   ctf-final       the end-of-game freeze, which follows the countdown running out
+#   ctf-checked-in  who a helper has checked on, clicked many times an hour
+#   ctf-card-held   the join card's pause button
+#   ctf-seen        names seen live (the page doesn't send these, the server has them already)
+#   ctf-people      a whole activity report of names and emails: data, not a setting
+UNTRACKED_SETTINGS = frozenset(("ctf-timer", "ctf-final", "ctf-checked-in", "ctf-card-held", "ctf-seen", "ctf-people"))
 
 
 def default_config():
@@ -203,7 +221,8 @@ def create_ctf(slug, config):
     return get_ctf(slug)
 
 
-def update_ctf(slug, changes):
+def update_ctf(slug, changes, *, source):
+    """Change some of a CTF's config. `source` (one of SOURCES) goes in the history with every key that changed."""
     current = get_ctf(slug)
     if not current:
         raise ValueError(f"No CTF called {slug}")
@@ -213,12 +232,13 @@ def update_ctf(slug, changes):
         cfg["since"] = absolute_since(cfg["since"])
     with connect() as conn:
         conn.execute("UPDATE ctfs SET config = ? WHERE slug = ?", (json.dumps(cfg), slug))
+        record_changes(conn, slug, source, flatten(base), flatten(cfg))
     return get_ctf(slug)
 
 
 def delete_ctf(slug):
     with connect() as conn:
-        for table in ("log", "names", "purchases", "settings"):
+        for table in ("log", "names", "purchases", "settings", "changes"):
             conn.execute(f"DELETE FROM {table} WHERE ctf = ?", (slug,))
         conn.execute("DELETE FROM ctfs WHERE slug = ?", (slug,))
 
@@ -294,13 +314,74 @@ def get_settings(slug):
         return {r["key"]: json.loads(r["value"]) for r in conn.execute("SELECT key, value FROM settings WHERE ctf = ?", (slug,))}
 
 
-def set_setting(slug, key, value):
+def set_setting(slug, key, value, *, source):
+    """Save one screen setting (None removes it). `source` is as for update_ctf; see UNTRACKED_SETTINGS for the
+    ones left out of the history."""
     with connect() as conn:
+        if key not in UNTRACKED_SETTINGS:
+            r = conn.execute("SELECT value FROM settings WHERE ctf = ? AND key = ?", (slug, key)).fetchone()
+            old = json.loads(r["value"]) if r else None
+            record_changes(conn, slug, source, flatten(old, key), flatten(value, key))
         if value is None:
             conn.execute("DELETE FROM settings WHERE ctf = ? AND key = ?", (slug, key))
         else:
             conn.execute("INSERT INTO settings (ctf, key, value) VALUES (?, ?, ?) "
                          "ON CONFLICT(ctf, key) DO UPDATE SET value = excluded.value", (slug, key, json.dumps(value)))
+
+
+# ---------- the history of config and setting changes ----------
+
+def flatten(value, prefix=""):
+    """{"pot": {"gold": 7000}} becomes {"pot.gold": 7000}. Lists, and anything else that isn't a dict, stay whole.
+    An empty dict has no keys, so a first alias shows as that alias being set, not as {} being unset."""
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            out.update(flatten(v, f"{prefix}.{k}" if prefix else str(k)))
+        return out
+    return {prefix: value}
+
+
+def _kept(value):
+    """What the history keeps of a value: JSON, with an image (a partner logo as a data URL) cut down to its size."""
+    if value is None:
+        return None
+    if isinstance(value, str) and value.startswith("data:"):
+        value = f"(image, {max(1, len(value) * 3 // 4 // 1024)} kB)"
+    return json.dumps(value, ensure_ascii=False)
+
+
+def record_changes(conn, slug, source, old, new):
+    """Write a row for each key whose value differs between two flattened configs; a key only on one side was
+    unset on the other. Compared as JSON, so True and 1 aren't taken for the same value."""
+    if source not in SOURCES:
+        raise ValueError(f"source must be one of: {', '.join(SOURCES)}")
+    t = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = []
+    for key in sorted(set(old) | set(new)):
+        before, after = _kept(old.get(key)), _kept(new.get(key))
+        if before != after:
+            rows.append((slug, t, source, key, before, after))
+    conn.executemany("INSERT INTO changes (ctf, t, source, key, old, new) VALUES (?, ?, ?, ?, ?, ?)", rows)
+    return len(rows)
+
+
+def history(slug, limit=None):
+    """A CTF's changes, newest first: {id, t, source, key, old, new}, with old and new as values (None for unset)."""
+    sql = "SELECT id, t, source, key, old, new FROM changes WHERE ctf = ? ORDER BY id DESC"
+    with connect() as conn:
+        rows = conn.execute(sql + (" LIMIT ?" if limit else ""), (slug, int(limit)) if limit else (slug,)).fetchall()
+    return [{**dict(r), "old": None if r["old"] is None else json.loads(r["old"]),
+             "new": None if r["new"] is None else json.loads(r["new"])} for r in rows]
+
+
+def shown(value):
+    """A history value as text: unset, a string as it is, anything else as JSON."""
+    if value is None:
+        return "(unset)"
+    if isinstance(value, str):
+        return value if value else '""'
+    return json.dumps(value, ensure_ascii=False)
 
 
 # ---------- hint purchases ----------

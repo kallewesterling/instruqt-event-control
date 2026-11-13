@@ -21,6 +21,7 @@
     python3 ctf.py set demo-nov pot.bonus_value=400   # what each bonus challenge completed pays in
     python3 ctf.py set demo-nov streaming=no      # stop recording this one
     python3 ctf.py use demo-nov                   # what / and pot.py open by default
+    python3 ctf.py history demo-nov               # what changed in its settings, when, and from where
     python3 ctf.py dump demo-nov runs/demo-nov  # log.txt, names.json and purchases.csv, replayable later
     python3 ctf.py archive demo-oct                 # hide it from the dropdown, keep its data
     python3 ctf.py delete demo-oct --yes            # remove it and everything recorded for it
@@ -43,6 +44,7 @@ import mimetypes
 import re
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 import ctfdb
@@ -193,6 +195,8 @@ def main():
     sc.add_argument("--unhide", action="append", metavar="PARTICIPANT_ID", help="show a hidden player again (repeatable)")
     sc.add_argument("--include-staff", choices=("yes", "no"),
                     help="show @lanternfish.example and @instruqt.com players (for test runs); they're hidden by default")
+    hist = sub.add_parser("history", help="what changed in a CTF's settings, newest first: when, from where, old and new")
+    hist.add_argument("slug")
     dump = sub.add_parser("dump", help="write log.txt, names.json and purchases.csv to a folder")
     dump.add_argument("slug")
     dump.add_argument("folder")
@@ -243,13 +247,13 @@ def main():
                     changes["game"] = value if value in games.PRESETS else games.profile(value)
                 else:
                     changes[key] = parse_value(value)
-            print("Updated " + describe(ctfdb.update_ctf(args.slug, changes)))
+            print("Updated " + describe(ctfdb.update_ctf(args.slug, changes, source="cli")))
         elif args.command == "cards":
             c = ctfdb.get_ctf(args.slug)
             if not c:
                 raise ValueError(f"No CTF called {args.slug}")
             if args.source or args.clear:
-                c = ctfdb.update_ctf(args.slug, {"cards": {} if args.clear else deck.read(args.source)})
+                c = ctfdb.update_ctf(args.slug, {"cards": {} if args.clear else deck.read(args.source)}, source="cli")
             if c["cards"]:
                 print(f"{args.slug}: {len(c['cards'])} cards")
                 for code, name in c["cards"].items():
@@ -262,7 +266,7 @@ def main():
             ctfdb.set_meta("current", args.slug)
             print(f"{args.slug} opens by default now")
         elif args.command in ("archive", "unarchive"):
-            print("Updated " + describe(ctfdb.update_ctf(args.slug, {"archived": args.command == "archive"})))
+            print("Updated " + describe(ctfdb.update_ctf(args.slug, {"archived": args.command == "archive"}, source="cli")))
         elif args.command == "delete":
             if not ctfdb.get_ctf(args.slug):
                 raise ValueError(f"No CTF called {args.slug}")
@@ -275,15 +279,15 @@ def main():
             if not ctfdb.get_ctf(args.slug):
                 raise ValueError(f"No CTF called {args.slug}")
             if args.join is not None:
-                ctfdb.set_setting(args.slug, "ctf-link-join", args.join.strip())
+                ctfdb.set_setting(args.slug, "ctf-link-join", args.join.strip(), source="cli")
             if args.survey is not None:
-                ctfdb.set_setting(args.slug, "ctf-link-survey", args.survey.strip())
+                ctfdb.set_setting(args.slug, "ctf-link-survey", args.survey.strip(), source="cli")
             if args.partner is not None:
-                ctfdb.set_setting(args.slug, "ctf-partner", partner_logo(args.partner))
+                ctfdb.set_setting(args.slug, "ctf-partner", partner_logo(args.partner), source="cli")
             if args.include_staff is not None:
-                ctfdb.set_setting(args.slug, "ctf-include-staff", args.include_staff == "yes")
+                ctfdb.set_setting(args.slug, "ctf-include-staff", args.include_staff == "yes", source="cli")
             if args.board_theme is not None:
-                ctfdb.set_setting(args.slug, "ctf-board-theme", args.board_theme)
+                ctfdb.set_setting(args.slug, "ctf-board-theme", args.board_theme, source="cli")
             if args.hide or args.unhide:
                 aliases = ctfdb.get_settings(args.slug).get("ctf-aliases") or {}
                 for pid in args.hide or []:
@@ -291,7 +295,7 @@ def main():
                 for pid in args.unhide or []:
                     if aliases.get(pid.strip()) == "-":
                         del aliases[pid.strip()]
-                ctfdb.set_setting(args.slug, "ctf-aliases", aliases)
+                ctfdb.set_setting(args.slug, "ctf-aliases", aliases, source="cli")
             if args.team is not None or args.team_label is not None:
                 shown = ctfdb.get_settings(args.slug).get("ctf-display") or {}
                 shown.setdefault("teamLabel", "Lanternfish team\nhere today")
@@ -308,11 +312,24 @@ def main():
                             print(f"Warning: {image} isn't a file in {ctfdb.ROOT.name}/, so that photo won't show")
                         team.append({"name": name, "role": role, "image": image})
                     shown["team"] = team
-                ctfdb.set_setting(args.slug, "ctf-display", shown)
+                ctfdb.set_setting(args.slug, "ctf-display", shown, source="cli")
             print(describe_screen(args.slug))
             if any(v is not None for v in (args.join, args.survey, args.partner, args.team, args.team_label,
                                            args.include_staff, args.hide, args.unhide, args.board_theme)):
                 print("Restart serve.py to see the change: a running server keeps the screen settings it started with.")
+        elif args.command == "history":
+            if not ctfdb.get_ctf(args.slug):
+                raise ValueError(f"No CTF called {args.slug}")
+            rows = ctfdb.history(args.slug)
+            width = max([len(r["key"]) for r in rows] + [3])
+            # One line per change: a line break (the team label has one) shows as "|", as --team-label takes it.
+            one_line = lambda v: ctfdb.shown(v).replace("\n", "|")
+            for r in rows:
+                when = datetime.fromisoformat(r["t"].replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+                print(f"{when}  {r['source']:<9}  {r['key']:<{width}}  {one_line(r['old'])} -> {one_line(r['new'])}")
+            if not rows:
+                print(f"No changes recorded for {args.slug} yet. The history starts with the first change after it was "
+                      f"created (or after this version of ctfdb.py).")
         elif args.command == "dump":
             if not ctfdb.get_ctf(args.slug):
                 raise ValueError(f"No CTF called {args.slug}")
