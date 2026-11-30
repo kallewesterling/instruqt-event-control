@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Nothing private in the repo
+        run: python3 tools/check_private.py
+      - name: The demo org and the games are valid
+        run: python3 org.py check examples/lanternfish-labs
+      - name: Tests
+        run: python3 -m unittest -v
