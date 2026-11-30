@@ -6,6 +6,7 @@
     python3 pot.py buy "Team 3" A4 hint --cost 250   # override
     python3 pot.py undo                              # remove the last purchase
     python3 pot.py status                            # what is left, and who has what
+    python3 pot.py status --json                     # the same, as JSON
     python3 pot.py export purchases.csv              # write the purchases out as CSV
     python3 pot.py import purchases.csv              # add purchases from a CSV
 
@@ -14,6 +15,7 @@ Purchases are kept per CTF in ctf.db. Without --ctf, the CTF last picked in the 
 import argparse
 import csv
 import difflib
+import json
 import sys
 from collections import defaultdict
 from datetime import datetime
@@ -297,10 +299,13 @@ def flags_captured(slug):
     return flags, bonuses
 
 
-def status(slug):
+def status(slug, as_json=False):
     cfg = pot_config(slug)
     flags, bonuses = flags_captured(slug) if earning(cfg) else (0, 0)
     state = build_state(slug, cfg, flags, bonuses)
+    if as_json:
+        print(json.dumps({"ctf": slug, "config": cfg, "flags": flags, "bonuses": bonuses, **state}, indent=2, ensure_ascii=False))
+        return
     print(f"CTF:            {slug}")
     if earning(cfg):
         print(f"Pot start:      {cfg['earn_start']} (earn and spend)")
@@ -348,7 +353,8 @@ def main():
     buy.add_argument("--cost", type=int, help="override the inferred default cost")
 
     sub.add_parser("undo", help="remove the last purchase")
-    sub.add_parser("status", help="show pot remaining and cards by team")
+    sub.add_parser("status", help="show pot remaining and cards by team").add_argument(
+        "--json", action="store_true", help="print it as one JSON object")
     exp = sub.add_parser("export", help="write the purchases to a CSV file")
     exp.add_argument("csv")
     imp = sub.add_parser("import", help="add the purchases in a CSV file")
@@ -363,7 +369,7 @@ def main():
         elif args.command == "undo":
             undo_last(slug)
         elif args.command == "status":
-            status(slug)
+            status(slug, args.json)
         elif args.command == "export":
             print(f"Wrote {ctfdb.export_purchases(slug, args.csv)} purchases to {args.csv}")
         elif args.command == "import":

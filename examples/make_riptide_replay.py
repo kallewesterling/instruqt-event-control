@@ -78,6 +78,7 @@ def card(lab_no, n):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", type=int, default=2026)
+    ap.add_argument("--out", type=Path, default=OUT, help="where to write it (default examples/riptide-replay)")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     challenges = [[ident(rng) for _ in lab["stages"]] for lab in GAME["labs"]]
@@ -155,11 +156,12 @@ def main():
                 say(t, sandbox, "All scripts completed for action: check")
             t += timedelta(seconds=rng.randint(20, 90))
 
-    OUT.mkdir(exist_ok=True)
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
     lines.sort(key=lambda x: x[0])
-    (OUT / "log.txt").write_text("".join(f"{t:%Y-%m-%dT%H:%M:%S}Z {p} INFO: {m}\n" for t, p, m in lines))
-    (OUT / "names.json").write_text(json.dumps(names, indent=2) + "\n")
-    with (OUT / "purchases.csv").open("w", newline="") as handle:
+    (out / "log.txt").write_text("".join(f"{t:%Y-%m-%dT%H:%M:%S}Z {p} INFO: {m}\n" for t, p, m in lines))
+    (out / "names.json").write_text(json.dumps(names, indent=2) + "\n")
+    with (out / "purchases.csv").open("w", newline="") as handle:
         w = csv.writer(handle)
         w.writerow(["timestamp", "team", "card", "kind", "cost", "enabled"])
         hints = {}
@@ -167,7 +169,7 @@ def main():
             hints[team] = hints.get(team, 0) + (kind == "hint")
             cost = 1000 if kind == "solution" else (100, 250, 500)[min(hints[team], 3) - 1]
             w.writerow([f"{t:%Y-%m-%dT%H:%M:%S}+00:00", team, code, kind, cost, ""])
-    print(f"Wrote {len(lines)} log lines, {len(names)} names and {min(len(purchases), 24)} purchases to {OUT}")
+    print(f"Wrote {len(lines)} log lines, {len(names)} names and {min(len(purchases), 24)} purchases to {out}")
 
 
 if __name__ == "__main__":
