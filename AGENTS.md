@@ -10,7 +10,8 @@ instruqt-event-control is a live leaderboard and facilitator dashboard for Captu
 ## Rules
 
 1. **Standard library only.** Python 3.10+, no `pip install`, no npm, no build step. The page is one HTML file
-   with its CSS and JavaScript inline; `assets/qrcode.js` is the only vendored code.
+   with its CSS and JavaScript inline; `assets/qrcode.js` is the only vendored code. Nothing newer than 3.10's
+   syntax: in particular, no reusing an f-string's own quote inside its braces (3.12+). CI runs 3.10.
 2. **No event data in the repo, ever.** `ctf.db`, names, emails, Instruqt participant and invite IDs, reports,
    runs, team photos, partner logos and licensed fonts stay on the laptop or in an org folder outside the repo.
    Demo data uses invented people at `.example` domains. Run `python3 tools/check_private.py` before committing;
