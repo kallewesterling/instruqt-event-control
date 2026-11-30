@@ -1,0 +1,24 @@
+{
+  "name": "Lanternfish Labs",
+  "logo": "assets/logo.svg",
+  "logoLight": "assets/logo-dark.svg",
+  "mark": "assets/mark.svg",
+  "staffDomains": ["lanternfish.example"],
+  "theme": "abyss-dark",
+  "themes": [
+    {"id": "abyss", "label": "Abyss", "css": "themes/abyss.css"}
+  ],
+  "game": "riptide",
+  "screen": {
+    "teamLabel": "Lanternfish crew\nhere today",
+    "team": [
+      {"name": "Marina Reyes", "role": "Facilitator", "image": "assets/team/marina-reyes.svg"},
+      {"name": "Theo Brandt", "role": "Lab support", "image": "assets/team/theo-brandt.svg"}
+    ],
+    "partner": "assets/partner.svg",
+    "links": {
+      "join": "https://example.com/riptide",
+      "survey": "https://example.com/riptide-feedback"
+    }
+  }
+}

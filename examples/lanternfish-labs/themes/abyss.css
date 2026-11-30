@@ -1,0 +1,29 @@
+/* Lanternfish Labs' theme: deep-sea blues with a bioluminescent glow. A theme sets the page's colour tokens
+   (see the :root block in ctf-leaderboard.html) for <id>-dark and <id>-light. */
+:root[data-theme="abyss-dark"] {
+  --base-deep: #021526; --accent-deep: #0b4f6c; --accent: #0ea5b7; --accent-soft: #38bdf8;
+  --accent-highlight: #7dd3fc; --cyan: #5eead4; --lime: #a3e635; --fuchsia: #f0abfc;
+  --yellow: #fde68a; --orange: #fdba74; --gray: #cbd5e1; --red: #fb7185;
+  --bg: var(--base-deep); --dash-bg: #03203a; --table-head: #0a2e4d;
+  --text: #f0f9ff; --muted: rgb(224 242 254 / .66); --text-soft: rgb(224 242 254 / .82); --text-faint: rgb(224 242 254 / .55);
+  --line: rgb(125 211 252 / .2); --line-soft: rgb(125 211 252 / .1);
+  --glass: rgb(2 21 38 / .55); --glass-solid: rgb(3 32 58 / .94); --chrome: rgb(2 21 38 / .75);
+  --dot-color: #1e6f8f; --dot-fill: #5eead4; --dots-opacity: .9;
+  --glow-a: #0ea5b7; --glow-b: #22d3ee; --glow-c: #6366f1; --glow-d: #14b8a6;
+  --on-bright: #021526; --qr-ink: #021526;
+}
+:root[data-theme="abyss-light"] {
+  --base-deep: #021526; --accent-deep: #0b4f6c; --accent: #0e7490; --accent-soft: #0891b2;
+  --accent-highlight: #0e7490; --cyan: #0f766e; --lime: #4d7c0f; --fuchsia: #a21caf;
+  --yellow: #854d0e; --orange: #c2410c; --gray: #475569; --red: #be123c;
+  --bg: #f0f9ff; --dash-bg: #e0f2fe; --table-head: #cdeafb;
+  --text: #021526; --muted: rgb(2 21 38 / .64); --text-soft: rgb(2 21 38 / .82); --text-faint: rgb(2 21 38 / .56);
+  --line: rgb(11 79 108 / .2); --line-soft: rgb(11 79 108 / .1);
+  --panel: rgb(2 21 38 / .04); --panel-2: rgb(2 21 38 / .08);
+  --surface: rgb(255 255 255 / .75); --surface-soft: rgb(255 255 255 / .55);
+  --glass: rgb(255 255 255 / .8); --glass-solid: rgb(255 255 255 / .94); --chrome: rgb(255 255 255 / .9); --code-bg: rgb(2 21 38 / .07);
+  --ok: #15803d; --warn: #854d0e; --bad: #be123c; --bad-soft: #9a3412; --pink: #a21caf;
+  --orange-text: #9a3412; --struggle-text: #9a3412; --glow-opacity: .18;
+  --dot-color: #7dd3fc; --dot-fill: #0e7490; --dots-opacity: .5;
+  --on-bright: #021526; --qr-ink: #021526;
+}
