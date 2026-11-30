@@ -242,4 +242,6 @@ python3 serve.py --ctf demo --replay examples/riptide-replay --game riptide --sp
 
 ## License
 
+Copyright 2026 Kalle Westerling. Licensed under the [Apache License, Version 2.0](LICENSE).
+
 `assets/qrcode.js` is Kazuhiko Arase's QR code generator, under the MIT license (its notice is in the file).
