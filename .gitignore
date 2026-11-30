@@ -2,16 +2,21 @@
 /ctf.db
 /ctf.db-*
 
-# Participant names and emails, and exported runs that carry them.
+# Participant names and emails, and exported or dumped runs that carry them.
 /names.csv
 /reports/
+/runs/
 
 # Per-event working files at the top level.
 /merges.json
 /purchases.csv
 /missing-lines.txt
 
-.backup-before-multi-ctf/
+# Logos and photos added for an event (ctf.py screen downloads into assets/). Keep yours in an org folder.
+/assets/*
+!/assets/flag.svg
+!/assets/qrcode.js
+
 __pycache__/
 *.pyc
 .DS_Store
