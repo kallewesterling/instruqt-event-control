@@ -9,6 +9,7 @@ The API key is read from $INSTRUQT_API_KEY, or from the macOS Keychain item "ins
     python3 instruqt_api.py try <file.graphql> [variables JSON]   # run one query, print the reply
     python3 instruqt_api.py fields User Play UserDetails           # the fields of some types
     python3 instruqt_api.py names <invite id> [team slug]          # who is on an invite, with their form names
+                                                                   # (team slug defaults to $INSTRUQT_TEAM)
 
 serve.py uses invite_names() to put names on players who didn't sign in to Instruqt: `instruqt active-users`
 only shows them as "<anonymous>", but the API has what they typed into the invite's form.
@@ -173,7 +174,9 @@ def main():
     if sys.argv[1] == "names":
         if len(sys.argv) < 3:
             raise SystemExit("Usage: instruqt_api.py names <invite id> [team slug]")
-        team = sys.argv[3] if len(sys.argv) > 3 else "lanternfish-labs"
+        team = sys.argv[3] if len(sys.argv) > 3 else os.getenv("INSTRUQT_TEAM", "")
+        if not team:
+            raise SystemExit("Give the team slug, or set $INSTRUQT_TEAM")
         try:
             names = invite_names(sys.argv[2], team)
         except RuntimeError as e:

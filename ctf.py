@@ -2,32 +2,32 @@
 """Create and manage the CTFs that serve.py runs side by side.
 
     python3 ctf.py list
-    python3 ctf.py add demo-nov --title "Operation Lighthouse" --track lanternfish-labs/ctf-operation-lighthouse \\
-        --since 2026-11-12T13:00:00+00:00 --invite abcdefinvite
-    python3 ctf.py add riptide-demo --game riptide --title "Operation Riptide" \\
+    python3 ctf.py add spring-ctf --game lighthouse --track my-team/my-ctf-track \\
+        --since 2026-11-12T13:00:00+00:00 --invite <invite id>
+    python3 ctf.py add riptide-spring --game riptide --title "Operation Riptide" \\
         --since 2026-11-12T13:00:00+00:00 --invite <lab A invite> --invite <lab B invite>
-    python3 ctf.py add demo-oct --replay reports/ctf-run-2026-10-19 --purchases example-data/purchases-2026-10-19.csv
+    python3 ctf.py add riptide-replay --game riptide --replay examples/riptide-replay --speed 20
     python3 ctf.py games                            # the games a CTF can score, and their stages
-    python3 ctf.py cards riptide-demo --from ../riptide/hints   # the deck's card names
-    python3 ctf.py cards riptide-demo            # show its cards
-    python3 ctf.py screen demo-nov                # what its screen shows: links, team, partner logo
-    python3 ctf.py screen demo-nov --join https://example.com/join --survey https://example.com/feedback
-    python3 ctf.py screen demo-nov --partner https://example.com/logo.png   # downloaded into assets/
-    python3 ctf.py screen demo-nov --partner assets/partner-logo.png   # or --partner none
-    python3 ctf.py screen demo-nov --team "Marina Reyes|Lanternfish|assets/team/marina-reyes.png" \\
-        --team "Theo Brandt|Lanternfish"              # replaces the whole team; --team-label "Ask us|for help"
-    python3 ctf.py set demo-nov pot.start=8000 pot.gold=5600 pot.silver=3200
-    python3 ctf.py set demo-nov pot.flag_value=150 pot.earn_start=5000   # earn and spend; pot.flag_value=0 for spend only
-    python3 ctf.py set demo-nov pot.bonus_value=400   # what each bonus challenge completed pays in
-    python3 ctf.py set demo-nov streaming=no      # stop recording this one
-    python3 ctf.py use demo-nov                   # what / and pot.py open by default
-    python3 ctf.py history demo-nov               # what changed in its settings, when, and from where
-    python3 ctf.py dump demo-nov runs/demo-nov  # log.txt, names.json and purchases.csv, replayable later
-    python3 ctf.py archive demo-oct                 # hide it from the dropdown, keep its data
-    python3 ctf.py delete demo-oct --yes            # remove it and everything recorded for it
+    python3 ctf.py cards riptide-spring --from ../riptide/hints   # the deck's card names
+    python3 ctf.py cards riptide-spring             # show its cards
+    python3 ctf.py screen spring-ctf                # what its screen shows: links, team, partner logo
+    python3 ctf.py screen spring-ctf --join https://example.com/join --survey https://example.com/feedback
+    python3 ctf.py screen spring-ctf --partner https://example.com/logo.png   # downloaded into assets/
+    python3 ctf.py screen spring-ctf --partner assets/partner-logo.png        # or --partner none
+    python3 ctf.py screen spring-ctf --team "Marina Reyes|Facilitator|assets/team/marina-reyes.png" \\
+        --team "Theo Brandt|Helper"                 # replaces the whole team; --team-label "Ask us|for help"
+    python3 ctf.py set spring-ctf pot.start=8000 pot.gold=5600 pot.silver=3200
+    python3 ctf.py set spring-ctf pot.flag_value=150 pot.earn_start=5000   # earn and spend; pot.flag_value=0 for spend only
+    python3 ctf.py set spring-ctf pot.bonus_value=400   # what each bonus challenge completed pays in
+    python3 ctf.py set spring-ctf streaming=no      # stop recording this one
+    python3 ctf.py use spring-ctf                   # what / and pot.py open by default
+    python3 ctf.py history spring-ctf               # what changed in its settings, when, and from where
+    python3 ctf.py dump spring-ctf runs/spring-ctf  # log.txt, names.json and purchases.csv, replayable later
+    python3 ctf.py archive spring-ctf               # hide it from the dropdown, keep its data
+    python3 ctf.py delete spring-ctf --yes          # remove it and everything recorded for it
 
-A game (games.py) is what a CTF scores: its labs and their stages, which stage is the bonus, and the bonus
-challenges. Operation Lighthouse is the default. A game with several labs is streamed from all of its tracks
+A game (games/*.json, and the org folder's games/) is what a CTF scores: its labs and their stages, which stage is
+the bonus, and the bonus challenges. The org's "game" in org.json is the default, else Operation Riptide. A game with several labs is streamed from all of its tracks
 (--game fills them in, or give --track once per track), and a player's labs are joined into one row when their
 invites gave the same email; merges.json joins the rest. `set slug game=<name>` switches an existing CTF.
 
@@ -50,6 +50,7 @@ from pathlib import Path
 import ctfdb
 import deck
 import games
+import org
 
 
 def parse_value(text):
@@ -102,8 +103,8 @@ def describe_screen(slug):
              f"  survey link  {s.get('ctf-link-survey') or '(none)'}",
              f"  partner logo {partner}",
              f"  team label   {(shown.get('teamLabel') or '').replace(chr(10), ' | ')}",
-             f"  board theme  {s.get('ctf-board-theme') or 'classic-dark'}",
-             f"  staff shown  {'yes' if s.get('ctf-include-staff') else 'no (@lanternfish.example and @instruqt.com players are hidden)'}",
+             f"  board theme  {s.get('ctf-board-theme') or org.default_theme()}",
+             f"  staff shown  {'yes' if s.get('ctf-include-staff') else 'no (players at ' + ', '.join('@' + d for d in org.staff_domains()) + ' are hidden)'}",
              f"  hidden       {', '.join(k for k, v in (s.get('ctf-aliases') or {}).items() if v == '-') or '(nobody)'}",
              "  team"]
     lines += [f"    {m.get('name', '')} | {m.get('role', '')} | {m.get('image', '')}" for m in shown.get("team") or []] \
@@ -145,7 +146,7 @@ def main():
     sub.add_parser("games", help="show the games a CTF can score")
 
     add = sub.add_parser("add", help="create a CTF")
-    add.add_argument("slug", help="short name used in its address, like demo-nov")
+    add.add_argument("slug", help="short name used in its address, like spring-ctf")
     add.add_argument("--title")
     add.add_argument("--subtitle")
     add.add_argument("--event", help='the line above the title (default "Capture the Flag")')
@@ -189,12 +190,13 @@ def main():
     sc.add_argument("--team", action="append", metavar="NAME|ROLE|IMAGE",
                     help="one team member, repeatable; replaces the whole team (role and image are optional)")
     sc.add_argument("--team-label", help='the label beside the team, "|" for a line break, like "Ask us|for help"')
-    sc.add_argument("--board-theme", choices=[f"{f}-{m}" for f in ("classic", "ink", "accent-core", "fuchsia", "aqua", "high-contrast") for m in ("dark", "light")],
+    sc.add_argument("--board-theme", choices=org.theme_names(),
                     help="the board's theme, for every screen showing it (the dashboard's own is set in the browser)")
     sc.add_argument("--hide", action="append", metavar="PARTICIPANT_ID", help="hide a player from the board (repeatable)")
     sc.add_argument("--unhide", action="append", metavar="PARTICIPANT_ID", help="show a hidden player again (repeatable)")
     sc.add_argument("--include-staff", choices=("yes", "no"),
-                    help="show @lanternfish.example and @instruqt.com players (for test runs); they're hidden by default")
+                    help="show players at the staff email domains (Instruqt's, and org.json's staffDomains), for test runs; "
+                         "they're hidden by default")
     hist = sub.add_parser("history", help="what changed in a CTF's settings, newest first: when, from where, old and new")
     hist.add_argument("slug")
     dump = sub.add_parser("dump", help="write log.txt, names.json and purchases.csv to a folder")
@@ -298,18 +300,20 @@ def main():
                 ctfdb.set_setting(args.slug, "ctf-aliases", aliases, source="cli")
             if args.team is not None or args.team_label is not None:
                 shown = ctfdb.get_settings(args.slug).get("ctf-display") or {}
-                shown.setdefault("teamLabel", "Lanternfish team\nhere today")
+                shown.setdefault("teamLabel", ctfdb.TEAM_LABEL)
                 if args.team_label is not None:
                     shown["teamLabel"] = "\n".join(p.strip() for p in args.team_label.split("|") if p.strip()) \
-                        or "Lanternfish team\nhere today"
+                        or ctfdb.TEAM_LABEL
                 if args.team is not None:
                     team = []
                     for entry in args.team:
                         name, role, image = (p.strip() for p in (entry.split("|") + ["", ""])[:3])
                         if not name:
                             raise ValueError(f"--team {entry!r} has no name")
-                        if image and not (ctfdb.ROOT / image).is_file():
-                            print(f"Warning: {image} isn't a file in {ctfdb.ROOT.name}/, so that photo won't show")
+                        if image and org.file(image):
+                            image = org.url(image)
+                        elif image and not (ctfdb.ROOT / image).is_file():
+                            print(f"Warning: {image} isn't a file in {ctfdb.ROOT.name}/ or the org folder, so that photo won't show")
                         team.append({"name": name, "role": role, "image": image})
                     shown["team"] = team
                 ctfdb.set_setting(args.slug, "ctf-display", shown, source="cli")

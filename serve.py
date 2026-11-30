@@ -6,10 +6,10 @@ Every CTF in ctf.db (see ctf.py) runs side by side, each with its own settings. 
 page at /c/<name>/ (add ?view=dashboard for the controls), and / opens the one last picked in a dashboard.
 
     python3 serve.py                                   # serve every CTF in ctf.db
-    python3 serve.py --ctf demo --since 2026-11-12T13:00:00+00:00 --invite abcdefinvite   # add or update a live one
-    python3 serve.py --replay reports/ctf-run-2026-10-19 --speed 20   # replay an event as it looked on the day
-    python3 serve.py --replay reports/ctf-run-2026-10-19 --speed 20 --purchases example-data/purchases-2026-10-19.csv
-    python3 serve.py --replay example-data/riptide-synthetic --game riptide
+    python3 serve.py --org ../my-org                   # with your org's logo, themes and games (or $EVENT_CONTROL_ORG)
+    python3 serve.py --ctf spring-ctf --game riptide --since 2026-11-12T13:00:00+00:00 --invite <invite id>   # add or update a live one
+    python3 serve.py --ctf demo --replay examples/riptide-replay --game riptide --speed 20   # replay a recorded run
+    python3 serve.py --ctf demo --replay examples/riptide-replay --speed 20 --purchases examples/riptide-replay/purchases.csv
 
 A live CTF picks up where its recording stops: after a restart (or a crash) its stream starts again from the last
 recorded line, so nothing is lost and nothing is counted twice. To pick up an event that is already running, give
@@ -24,6 +24,7 @@ a report of every participant's workflow under reports/.
 """
 import argparse
 import json
+import mimetypes
 import os
 import queue
 import re
@@ -33,19 +34,28 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import webbrowser
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# The org folder decides which games exist, and games.py reads them when it's imported, so --org is read first.
+for i, arg in enumerate(sys.argv):
+    value = sys.argv[i + 1] if arg == "--org" and i + 1 < len(sys.argv) else arg[6:] if arg.startswith("--org=") else None
+    if value:
+        os.environ["EVENT_CONTROL_ORG"] = str(Path(value).expanduser().resolve())
+
 import ctf_report
 import ctfdb
 import games
 import instruqt_api
+import org
 import pot
 
 ROOT = Path(__file__).resolve().parent
 PAGE = ROOT / "ctf-leaderboard.html"
+DEMO = ROOT / "examples" / "riptide-replay"
 LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+(\S+)\s+([A-Z]+):\s?(.*)$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # What the Instruqt CLI says when its login has expired or was never made.
@@ -65,7 +75,7 @@ def debrief_docs(ctf):
     if not folder:
         out["error"] = "No debrief folder set. Run: python3 ctf.py set <slug> debrief=<folder>"
         return out
-    base = Path(os.path.expanduser(folder))
+    base = resolve(os.path.expanduser(folder))
     if not base.is_dir():
         out["error"] = f"Debrief folder not found: {base}"
         return out
@@ -484,7 +494,7 @@ class Event:
             if play:
                 self.start_replay(ctf)
             else:
-                self.hub.set_status("idle", "Replay not started. Click Replay under Recorded runs to play it.")
+                self.hub.set_status("idle", "Replay not started. Press play on the dashboard's Countdown card to play it.")
         else:
             for track in self.tracks:
                 threading.Thread(target=self.stream, args=(track,), daemon=True).start()
@@ -876,7 +886,8 @@ def pot_action(ev, body):
 def boot_page(ev):
     """The page, with its CTF's settings written in, so it starts with them rather than a flash of defaults."""
     boot = {"slug": ev.slug, "config": ev.hub.cfg, "settings": ev.hub.settings, "ctfs": ev.hub.ctfs,
-            "games": {name: games.profile(name) for name in games.PRESETS}}
+            "games": {name: games.profile(name) for name in games.PRESETS}, "defaultGame": games.DEFAULT,
+            "org": org.page_info()}
     data = json.dumps(boot, ensure_ascii=False).replace("</", "<\\/")
     return PAGE.read_text(encoding="utf-8").replace("window.CTF_BOOT = null;", f"window.CTF_BOOT = {data};", 1)
 
@@ -887,7 +898,7 @@ def no_ctf_page(slug=None):
                     for c in ctfs)
     head = f"There is no running CTF called <b>{slug}</b>." if slug else "There are no CTFs yet."
     return (f"<!doctype html><meta charset=utf-8><title>CTF leaderboard</title>"
-            f"<body style='font:16px system-ui;padding:40px;background:#14003d;color:#fff'>"
+            f"<body style='font:16px system-ui;padding:40px;background:#0f172a;color:#fff'>"
             f"<p>{head}</p>" + (f"<ul>{items}</ul>" if items else "") +
             "<p>Create one with <code>python3 ctf.py add &lt;name&gt; --track &lt;team/track&gt;</code>.</p>")
 
@@ -953,11 +964,23 @@ def make_handler(manager):
             if slug and rest == "/debrief":
                 ctf = ctfdb.get_ctf(slug)
                 return self.json_reply(debrief_docs(ctf)) if ctf else self.send_error(404)
-            if slug:
-                self.path = rest + (f"?{query}" if query else "")
-            if re.search(r"\.db(-wal|-shm)?$", self.path.partition("?")[0]):
+            static = rest if slug else path
+            if static.startswith("/org/"):
+                file = org.file(urllib.parse.unquote(static[5:]))
+                return self.send_file(file) if file else self.send_error(404)
+            # Only the page's own assets are served: the rest of this folder holds names, logs and reports.
+            if not static.startswith("/assets/") or ".." in static:
                 return self.send_error(404)
+            # Screen settings saved as assets/... (a team photo, a partner logo) may be the org folder's.
+            if not (ROOT / urllib.parse.unquote(static[1:])).is_file():
+                file = org.file(urllib.parse.unquote(static[1:]))
+                return self.send_file(file) if file else self.send_error(404)
+            self.path = static + (f"?{query}" if query else "")
             return super().do_GET()
+
+        def send_file(self, file):
+            kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+            return self.reply(200, file.read_bytes(), kind, {"Cache-Control": "no-cache"})
 
         def do_POST(self):
             path, _, slug, rest = self.parts()
@@ -1181,6 +1204,7 @@ def _alive(pid):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--org", metavar="FOLDER", help="your org folder: name, logo, themes, games (default $EVENT_CONTROL_ORG)")
     ap.add_argument("--db", metavar="FILE", help="the CTF database (default ctf.db here, or $CTF_DB)")
     ap.add_argument("--cli", default="instruqt", help="path to the instruqt CLI")
     ap.add_argument("--names-every", type=float, default=20, metavar="SECONDS", help="how often to check who is playing")
@@ -1222,10 +1246,14 @@ def main():
         named = define_ctf(args)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
-    if not ctfdb.list_ctfs():
-        ctfdb.create_ctf("lighthouse", {})
-        print(f"Added a live CTF, lighthouse, streaming the last 4 hours of the default track. "
-              f"Change it in the dashboard or with ctf.py.", flush=True)
+    if not ctfdb.list_ctfs() and (DEMO / "log.txt").exists():
+        ctfdb.create_ctf("riptide-demo", {"mode": "replay", "replay": str(DEMO.relative_to(ROOT)), "game": "riptide",
+                                          "title": "Operation Riptide", "speed": 20,
+                                          "debrief": "examples/riptide-debrief"})
+        ctfdb.import_purchases("riptide-demo", DEMO / "purchases.csv")
+        print("Added riptide-demo, a replay of the example run in examples/riptide-replay. Press play on the "
+              "Countdown card in its dashboard to play it; add your own CTFs in the dashboard or with ctf.py.",
+              flush=True)
 
     manager = Manager(args.cli, not args.no_record, args.names_every,
                       play=[named] if args.replay and named else [])
@@ -1237,7 +1265,7 @@ def main():
     url = f"http://localhost:{args.port}/"
     print(f"Database: {ctfdb.DB_PATH}", flush=True)
     for c in ctfdb.list_ctfs(include_archived=False):
-        note = "   replay, plays when you click Replay" if c["mode"] == "replay" and not (args.replay and named == c["slug"]) else ""
+        note = "   replay, plays when you press play in its dashboard" if c["mode"] == "replay" and not (args.replay and named == c["slug"]) else ""
         print(f"  {c['slug']:<22} {url}c/{c['slug']}/   (dashboard: ?view=dashboard){note}", flush=True)
     print(f"Leaderboard running at {url}  (Ctrl+C to stop)", flush=True)
     if not args.no_open:

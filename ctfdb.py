@@ -17,11 +17,13 @@ from pathlib import Path
 
 import deck
 import games
+import org
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv("CTF_DB", ROOT / "ctf.db"))
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 MODES = ("live", "replay")
+TEAM_LABEL = "Ask us\nfor help"
 # Filled in when a CTF is read, never stored.
 DERIVED = ("slug", "created", "profile")
 
@@ -59,16 +61,17 @@ UNTRACKED_SETTINGS = frozenset(("ctf-timer", "ctf-final", "ctf-checked-in", "ctf
 
 
 def default_config():
+    game = games.PRESETS.get(games.DEFAULT) or {}
     return {
-        "title": "Operation Lighthouse",
-        "subtitle": "Secure the Supply Chain",
+        "title": game.get("title") or "Capture the Flag",
+        "subtitle": game.get("subtitle") or "",
         "event": "Capture the Flag",
         "mode": "live",
         # The game being scored: a preset in games.py, or a profile of its own.
         "game": games.DEFAULT,
         # Live: the tracks to stream (separated by spaces or commas), where to start, invites to read names from,
         # and whether to stream at all.
-        "track": "lanternfish-labs/ctf-operation-lighthouse",
+        "track": " ".join(games.Game(games.DEFAULT).tracks) if games.DEFAULT else "",
         "since": "4h",
         "invites": [],
         "streaming": True,
@@ -190,15 +193,14 @@ def get_ctf(slug):
 
 
 def display_defaults():
-    """Screen settings a new CTF starts with: the Lanternfish team, the partner logo and the links in display-config.json."""
-    path = ROOT / "display-config.json"
-    try:
-        cfg = json.loads(path.read_text())
-    except (OSError, ValueError):
+    """Screen settings a new CTF starts with: the team, the partner logo and the links in org.json's "screen"."""
+    cfg = org.screen_defaults()
+    if not cfg:
         return {}
-    out = {"ctf-display": {"teamLabel": cfg.get("teamLabel", "Lanternfish team\nhere today"), "team": cfg.get("team", [])}}
+    team = [{**m, "image": org.url(m["image"]) or m["image"]} if m.get("image") else m for m in cfg.get("team", [])]
+    out = {"ctf-display": {"teamLabel": cfg.get("teamLabel", TEAM_LABEL), "team": team}}
     if cfg.get("partner"):
-        out["ctf-partner"] = cfg["partner"]
+        out["ctf-partner"] = org.url(cfg["partner"]) or cfg["partner"]
     for key, link in (cfg.get("links") or {}).items():
         out[f"ctf-link-{key}"] = link
     return out

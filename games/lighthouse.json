@@ -1,0 +1,13 @@
+{
+  "title": "Operation Lighthouse",
+  "subtitle": "Keep the light on",
+  "labs": [
+    {
+      "name": "",
+      "track": "lanternfish-labs/ctf-operation-lighthouse",
+      "stages": ["Recon", "Trim the Wick", "Fix the Lens", "Log the Ships", "Bonus Round"]
+    }
+  ],
+  "bonus": {"lab": 0, "stage": 4},
+  "bonus_names": {"A": "Smallest Image", "B": "Logbook", "C": "Foghorn", "D": "Storm Watch", "E": "Night Shift"}
+}

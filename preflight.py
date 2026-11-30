@@ -2,7 +2,7 @@
 """Check that a CTF is ready to start: run it just before the event, with serve.py already running.
 
     python3 preflight.py                 # the CTF last picked in a dashboard
-    python3 preflight.py demo-event     # a named one
+    python3 preflight.py spring-ctf      # a named one
     python3 preflight.py --port 8001     # serve.py on another port
 
 It only reads and asks; nothing is changed, started or sent. Each line is OK, WARN (worth a look) or FAIL
@@ -121,7 +121,7 @@ def main():
             say("WARN" if kind == "join" else "INFO", f"No {kind} link set" + (" (the QR card on the board)" if kind == "join" else ""))
             continue
         try:
-            req = urllib.request.Request(link, method="HEAD", headers={"User-Agent": "Mozilla/5.0 lighthouse-preflight"})
+            req = urllib.request.Request(link, method="HEAD", headers={"User-Agent": "Mozilla/5.0 instruqt-event-control-preflight"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 final = r.geturl()
             say("OK", f"{kind.title()} link works: {link}", f"goes to {final}" if final != link else "")
@@ -172,7 +172,10 @@ def main():
         for inv in invites if key else []:
             try:
                 # The names query needs the team, the same one serve.py uses: the first part of the track's slug.
-                team = tracks[0].split("/")[0] if tracks and "/" in tracks[0] else "lanternfish-labs"
+                team = tracks[0].split("/")[0] if tracks and "/" in tracks[0] else os.getenv("INSTRUQT_TEAM", "")
+                if not team:
+                    say("WARN", f"Can't read names for invite {inv}", "Its CTF has no team-slug/track-slug track; set $INSTRUQT_TEAM.")
+                    continue
                 names = instruqt_api.invite_names(inv, team, key=key)
                 # The invite counts everyone who has ever played it, test runs included; the log since Log starts
                 # is what this event will actually show.

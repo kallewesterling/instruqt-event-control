@@ -1,0 +1,18 @@
+{
+  "title": "Operation Riptide",
+  "subtitle": "Find the lost signal",
+  "labs": [
+    {
+      "name": "Lab A: The Dive",
+      "track": "lanternfish-labs/riptide-dive",
+      "stages": ["Briefing", "Sonar Sweep", "Cut the Nets", "Surface Report"]
+    },
+    {
+      "name": "Lab B: The Trench",
+      "track": "lanternfish-labs/riptide-trench",
+      "stages": ["Pressure Check", "Lantern Code", "Hidden Current", "The Wreck", "The Ascent"]
+    }
+  ],
+  "bonus": {"lab": 1, "stage": 4},
+  "bonus_names": {"A": "Deep Diver", "B": "Night Vision", "C": "Knot Master", "D": "Signal Fire", "E": "Treasure Map"}
+}

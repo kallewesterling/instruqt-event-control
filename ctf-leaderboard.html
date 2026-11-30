@@ -3,48 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operation Lighthouse · Leaderboard</title>
-<link rel="icon" href="assets/org-mark.svg">
+<title>Leaderboard</title>
+<link rel="icon" id="favicon" href="assets/flag.svg">
 <script src="assets/qrcode.js"></script>
 <script>window.CTF_BOOT = null;</script>
 <style>
-  @font-face { font-family: BrandSans; src: url(assets/fonts/BrandSans-Regular.woff2) format("woff2"); font-weight: 400; }
-  @font-face { font-family: BrandSans; src: url(assets/fonts/BrandSans-SemiBold.woff2) format("woff2"); font-weight: 600; }
-  @font-face { font-family: BrandSans; src: url(assets/fonts/BrandSans-Bold.woff2) format("woff2"); font-weight: 700; }
-  @font-face { font-family: "Brand Mono"; src: url(assets/fonts/BrandMono-Regular.woff2) format("woff2"); font-weight: 400; }
-  @font-face { font-family: "Brand Mono"; src: url(assets/fonts/BrandMono-SemiBold.woff2) format("woff2"); font-weight: 600; }
-
   :root {
-    /* Base palette */
-    --dark-purple: #14003d; --deep-accent: #3200af; --accent: #6226fb; --violet: #7545fb;
-    --accent-highlight: #c0a8fd; --cyan: #7af0fe; --lime: #81fea0; --fuchsia: #fd2bf2;
-    --yellow: #f6eb61; --orange: #fe5b3c; --gray: #d0cfee; --red: #ff3b5c;
-    --bg: var(--dark-purple); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1);
-    --text: #fff; --muted: rgb(241 236 254 / .66); --line: rgb(192 168 253 / .2);
-    --mono: "Brand Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    /* Theme tokens. classic-dark (the default) is the original look; the themes below only override these. */
+    /* slate-dark, the default. Every theme sets these tokens; an org's own themes (org.json) do the same. */
+    --base-deep: #0b1120; --accent-deep: #3730a3; --accent: #6366f1; --accent-soft: #818cf8;
+    --accent-highlight: #a5b4fc; --cyan: #67e8f9; --lime: #86efac; --fuchsia: #f472b6;
+    --yellow: #fde047; --orange: #fb923c; --gray: #cbd5e1; --red: #f87171;
+    --bg: var(--base-deep); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1);
+    --text: #fff; --muted: rgb(226 232 240 / .66); --line: rgb(165 180 252 / .2);
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
     --surface: rgb(255 255 255 / .05); --surface-soft: rgb(255 255 255 / .03);
-    --glass: rgb(20 0 61 / .55); --glass-solid: rgb(24 4 70 / .9); --chrome: rgb(20 0 61 / .7); --dash-bg: #1b0a4b; --table-head: #2a1460;
-    --text-soft: rgb(241 236 254 / .8); --text-faint: rgb(241 236 254 / .55);
-    --line-soft: rgb(192 168 253 / .12); --code-bg: rgb(0 0 0 / .28);
+    --glass: rgb(11 17 32 / .55); --glass-solid: rgb(15 23 42 / .92); --chrome: rgb(11 17 32 / .7); --dash-bg: #0f172a; --table-head: #1e293b;
+    --text-soft: rgb(226 232 240 / .8); --text-faint: rgb(226 232 240 / .55);
+    --line-soft: rgb(165 180 252 / .12); --code-bg: rgb(0 0 0 / .28);
     --ok: #3ddc84; --warn: #e0c400; --bad: #ff6b6b; --bad-soft: #ffb4a2; --pink: #ff6ec7;
     --orange-text: #ffc2b4; --struggle-text: #ffc58a; --glow-opacity: 1;
-    --dot-color: #9d7af6; --dot-fill: #c0a8fd; --dots-opacity: 1;
+    --dot-color: #64748b; --dot-fill: #a5b4fc; --dots-opacity: 1;
+    /* The background glows cycle through these; dark text on bright chips; the QR code's ink. */
+    --glow-a: #4f46e5; --glow-b: #0ea5e9; --glow-c: #14b8a6; --glow-d: #6366f1;
+    --on-bright: #0f172a; --qr-ink: #0f172a;
   }
-  /* classic-light: for bright rooms and projectors that wash out dark backgrounds. */
-  :root[data-theme="classic-light"] {
-    --bg: #f6f3ff; --dash-bg: #efeafe; --table-head: #e2d9fd;
-    --text: #14003d; --muted: rgb(20 0 61 / .64); --text-soft: rgb(20 0 61 / .82); --text-faint: rgb(20 0 61 / .56);
-    --line: rgb(50 0 175 / .2); --line-soft: rgb(50 0 175 / .1);
-    --panel: rgb(20 0 61 / .04); --panel-2: rgb(20 0 61 / .08);
+  /* slate-light: for bright rooms and projectors that wash out dark backgrounds. */
+  :root[data-theme="slate-light"] {
+    --bg: #f5f7fb; --dash-bg: #eef1f7; --table-head: #e2e8f0;
+    --text: #0f172a; --muted: rgb(15 23 42 / .64); --text-soft: rgb(15 23 42 / .82); --text-faint: rgb(15 23 42 / .56);
+    --line: rgb(51 65 85 / .2); --line-soft: rgb(51 65 85 / .1);
+    --panel: rgb(15 23 42 / .04); --panel-2: rgb(15 23 42 / .08);
     --surface: rgb(255 255 255 / .75); --surface-soft: rgb(255 255 255 / .55);
-    --glass: rgb(255 255 255 / .78); --glass-solid: rgb(255 255 255 / .93); --chrome: rgb(255 255 255 / .9); --code-bg: rgb(20 0 61 / .07);
-    --accent-highlight: #5a2fd6; --cyan: #08708a; --lime: #0e7f3f; --fuchsia: #a70f97;
-    --yellow: #7d6300; --orange: #c2401f; --red: #c8102e; --gray: #4b4470;
-    --ok: #0e7f3f; --warn: #7d6300; --bad: #c8102e; --bad-soft: #a8331b; --pink: #a70f97;
-    --orange-text: #9c3016; --struggle-text: #9a4d00; --glow-opacity: .18;
-    /* Mid-purple marks at half strength: visible on the light background without competing with the text. */
-    --dot-color: #8b74e6; --dot-fill: #6a4bd8; --dots-opacity: .55;
+    --glass: rgb(255 255 255 / .78); --glass-solid: rgb(255 255 255 / .93); --chrome: rgb(255 255 255 / .9); --code-bg: rgb(15 23 42 / .07);
+    --accent-highlight: #4338ca; --cyan: #0e7490; --lime: #15803d; --fuchsia: #be185d;
+    --yellow: #854d0e; --orange: #c2410c; --red: #b91c1c; --gray: #475569;
+    --ok: #15803d; --warn: #854d0e; --bad: #b91c1c; --bad-soft: #9a3412; --pink: #be185d;
+    --orange-text: #9a3412; --struggle-text: #9a3412; --glow-opacity: .18;
+    --dot-color: #94a3b8; --dot-fill: #4f46e5; --dots-opacity: .55;
   }
   /* high-contrast: black and white with saturated status colours, for accessibility and bad screens. */
   :root[data-theme="high-contrast-dark"] {
@@ -72,113 +68,13 @@
     --orange-text: #7a2400; --struggle-text: #7a3c00; --glow-opacity: 0;
     --dot-color: #6d6d6d; --dot-fill: #000; --dots-opacity: .45;
   }
-  /* Extra themes: Ink is a plain
-     light and dark mode; Fuchsia and Aqua are tone-on-tone themes; Accent core is the colour drench.
-     Status colours are a tertiary palette: Lime, Amber, Solar, Orange (the 800/900 shades on light). */
-  :root[data-theme="ink-dark"] {
-    --bg: #0D161C; --dash-bg: #060C10; --table-head: #192228; --text: #fff;
-    --muted: rgb(231 232 232 / .7); --text-soft: rgb(231 232 232 / .86); --text-faint: rgb(231 232 232 / .56); --line: rgb(231 232 232 / .22);
-    --line-soft: rgb(231 232 232 / .11); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1); --surface: rgb(255 255 255 / .05);
-    --surface-soft: rgb(255 255 255 / .03); --glass: rgb(13 22 28 / .6); --glass-solid: rgb(25 34 40 / .94); --chrome: rgb(6 12 16 / .85);
-    --code-bg: rgb(0 0 0 / .3); --accent: #6226FB; --accent-highlight: #C0A8FD; --gray: #D0D2D3;
-    --glow-opacity: .35; --dot-color: #7A7E81; --dot-fill: #D0D2D3; --dots-opacity: .9;
-    --ok: #04BD13; --warn: #F8C222; --bad: #FD3964; --bad-soft: #FCE0E0;
-    --pink: #FD2BF2; --lime: #04BD13; --yellow: #F8C222; --orange: #F85722;
-    --red: #FD3964; --fuchsia: #FD2BF2; --cyan: #2BBAFD; --orange-text: #FAEAE5;
-    --struggle-text: #F8C222;
-  }
-  :root[data-theme="ink-light"] {
-    --bg: #FFFFFF; --dash-bg: #FBFBFF; --table-head: #E7E8E8; --text: #0D161C;
-    --muted: rgb(13 22 28 / .68); --text-soft: rgb(13 22 28 / .85); --text-faint: rgb(13 22 28 / .56); --line: rgb(13 22 28 / .18);
-    --line-soft: rgb(13 22 28 / .09); --panel: rgb(13 22 28 / .03); --panel-2: rgb(13 22 28 / .07); --surface: rgb(255 255 255 / .8);
-    --surface-soft: rgb(255 255 255 / .55); --glass: rgb(255 255 255 / .84); --glass-solid: rgb(255 255 255 / .96); --chrome: rgb(255 255 255 / .92);
-    --code-bg: rgb(13 22 28 / .07); --accent: #6226FB; --accent-highlight: #4104DD; --gray: #565C60;
-    --glow-opacity: .12; --dot-color: #9EA2A4; --dot-fill: #565C60; --dots-opacity: .45;
-    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
-    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
-    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
-    --struggle-text: #65220B;
-  }
-  :root[data-theme="fuchsia-dark"] {
-    --bg: #480044; --dash-bg: #360033; --table-head: #5E0059; --text: #fff;
-    --muted: rgb(253 223 252 / .7); --text-soft: rgb(253 223 252 / .86); --text-faint: rgb(253 223 252 / .56); --line: rgb(253 223 252 / .22);
-    --line-soft: rgb(253 223 252 / .11); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1); --surface: rgb(255 255 255 / .05);
-    --surface-soft: rgb(255 255 255 / .03); --glass: rgb(72 0 68 / .6); --glass-solid: rgb(60 0 57 / .94); --chrome: rgb(54 0 51 / .86);
-    --code-bg: rgb(0 0 0 / .3); --accent: #6226FB; --accent-highlight: #FDDFFC; --gray: #D0D2D3;
-    --glow-opacity: .35; --dot-color: #C64BBF; --dot-fill: #FDDFFC; --dots-opacity: .9;
-    --ok: #04BD13; --warn: #F8C222; --bad: #FD3964; --bad-soft: #FCE0E0;
-    --pink: #FD2BF2; --lime: #04BD13; --yellow: #F8C222; --orange: #F85722;
-    --red: #FD3964; --fuchsia: #FD2BF2; --cyan: #2BBAFD; --orange-text: #FAEAE5;
-    --struggle-text: #F8C222;
-  }
-  :root[data-theme="fuchsia-light"] {
-    --bg: #FEF5FE; --dash-bg: #FEF5FE; --table-head: #FDDFFC; --text: #480044;
-    --muted: rgb(72 0 68 / .68); --text-soft: rgb(72 0 68 / .85); --text-faint: rgb(72 0 68 / .56); --line: rgb(72 0 68 / .18);
-    --line-soft: rgb(72 0 68 / .09); --panel: rgb(72 0 68 / .03); --panel-2: rgb(72 0 68 / .07); --surface: rgb(255 255 255 / .8);
-    --surface-soft: rgb(255 255 255 / .55); --glass: rgb(254 245 254 / .86); --glass-solid: rgb(254 245 254 / .96); --chrome: rgb(255 255 255 / .92);
-    --code-bg: rgb(72 0 68 / .07); --accent: #6226FB; --accent-highlight: #A10099; --gray: #565C60;
-    --glow-opacity: .12; --dot-color: #E89AE3; --dot-fill: #A10099; --dots-opacity: .45;
-    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
-    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
-    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
-    --struggle-text: #65220B;
-  }
-  :root[data-theme="aqua-dark"] {
-    --bg: #003247; --dash-bg: #00283A; --table-head: #004260; --text: #fff;
-    --muted: rgb(223 244 254 / .7); --text-soft: rgb(223 244 254 / .86); --text-faint: rgb(223 244 254 / .56); --line: rgb(223 244 254 / .22);
-    --line-soft: rgb(223 244 254 / .11); --panel: rgb(255 255 255 / .05); --panel-2: rgb(255 255 255 / .1); --surface: rgb(255 255 255 / .05);
-    --surface-soft: rgb(255 255 255 / .03); --glass: rgb(0 50 71 / .6); --glass-solid: rgb(0 42 60 / .94); --chrome: rgb(0 40 58 / .86);
-    --code-bg: rgb(0 0 0 / .3); --accent: #6226FB; --accent-highlight: #DFF4FE; --gray: #D0D2D3;
-    --glow-opacity: .35; --dot-color: #2B8FC2; --dot-fill: #DFF4FE; --dots-opacity: .9;
-    --ok: #04BD13; --warn: #F8C222; --bad: #FD3964; --bad-soft: #FCE0E0;
-    --pink: #FD2BF2; --lime: #04BD13; --yellow: #F8C222; --orange: #F85722;
-    --red: #FD3964; --fuchsia: #FD2BF2; --cyan: #2BBAFD; --orange-text: #FAEAE5;
-    --struggle-text: #F8C222;
-  }
-  :root[data-theme="aqua-light"] {
-    --bg: #F5FCFF; --dash-bg: #F5FCFF; --table-head: #DFF4FE; --text: #003247;
-    --muted: rgb(0 50 71 / .68); --text-soft: rgb(0 50 71 / .85); --text-faint: rgb(0 50 71 / .56); --line: rgb(0 50 71 / .18);
-    --line-soft: rgb(0 50 71 / .09); --panel: rgb(0 50 71 / .03); --panel-2: rgb(0 50 71 / .07); --surface: rgb(255 255 255 / .8);
-    --surface-soft: rgb(255 255 255 / .55); --glass: rgb(245 252 255 / .86); --glass-solid: rgb(245 252 255 / .96); --chrome: rgb(255 255 255 / .92);
-    --code-bg: rgb(0 50 71 / .07); --accent: #6226FB; --accent-highlight: #006A97; --gray: #565C60;
-    --glow-opacity: .12; --dot-color: #8FD2F2; --dot-fill: #006A97; --dots-opacity: .45;
-    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
-    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
-    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
-    --struggle-text: #65220B;
-  }
-  :root[data-theme="accent-core-dark"] {
-    --bg: #6226FB; --dash-bg: #5A1FEA; --table-head: #4104DD; --text: #fff;
-    --muted: rgb(241 236 254 / .82); --text-soft: rgb(241 236 254 / .86); --text-faint: rgb(241 236 254 / .56); --line: rgb(255 255 255 / .3);
-    --line-soft: rgb(255 255 255 / .16); --panel: rgb(20 0 61 / .16); --panel-2: rgb(20 0 61 / .26); --surface: rgb(20 0 61 / .16);
-    --surface-soft: rgb(20 0 61 / .1); --glass: rgb(50 0 175 / .42); --glass-solid: rgb(65 4 221 / .94); --chrome: rgb(50 0 175 / .6);
-    --code-bg: rgb(0 0 0 / .3); --accent: #14003D; --accent-highlight: #F1ECFE; --gray: #D0D2D3;
-    --glow-opacity: .25; --dot-color: #9D7AF6; --dot-fill: #FFFFFF; --dots-opacity: .7;
-    --ok: #B5FFBB; --warn: #F8C222; --bad: #FFD3DC; --bad-soft: #FFD3DC;
-    --pink: #FDDFFC; --lime: #B5FFBB; --yellow: #F8C222; --orange: #FAEAE5;
-    --red: #FFD3DC; --fuchsia: #FDDFFC; --cyan: #DFF4FE; --orange-text: #FAEAE5;
-    --struggle-text: #F8C222;
-  }
-  :root[data-theme="accent-core-light"] {
-    --bg: #C8B6F6; --dash-bg: #C0A8FD; --table-head: #B39CF3; --text: #14003D;
-    --muted: rgb(20 0 61 / .68); --text-soft: rgb(20 0 61 / .85); --text-faint: rgb(20 0 61 / .56); --line: rgb(20 0 61 / .18);
-    --line-soft: rgb(20 0 61 / .09); --panel: rgb(20 0 61 / .03); --panel-2: rgb(20 0 61 / .07); --surface: rgb(255 255 255 / .45);
-    --surface-soft: rgb(255 255 255 / .3); --glass: rgb(241 236 254 / .7); --glass-solid: rgb(241 236 254 / .94); --chrome: rgb(241 236 254 / .9);
-    --code-bg: rgb(20 0 61 / .07); --accent: #6226FB; --accent-highlight: #3200AF; --gray: #565C60;
-    --glow-opacity: .12; --dot-color: #6226FB; --dot-fill: #3200AF; --dots-opacity: .35;
-    --ok: #108000; --warn: #654E0B; --bad: #D40555; --bad-soft: #D40555;
-    --pink: #A10099; --lime: #108000; --yellow: #654E0B; --orange: #65220B;
-    --red: #D40555; --fuchsia: #A10099; --cyan: #006A97; --orange-text: #65220B;
-    --struggle-text: #65220B;
-  }
   .glow { opacity: var(--glow-opacity); }
   #dots { opacity: var(--dots-opacity); }
   /* Prowlers redraw the field every frame. A backdrop blur on top of it would be recomputed every frame too,
      which is what made the board lag, so while they run the panels go solid instead of frosted. */
   body.prowling * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   body.prowling { --glass: var(--glass-solid); }
-  /* The Lanternfish wordmark is white: on the light theme, show it dark. */
-  :root[data-mode="light"] img[src$="org-logo.svg"] { filter: brightness(0); opacity: .88; }
+  .org-name { font-weight: 700; font-size: 18px; letter-spacing: .01em; }
   /* Label on its own line, then the family dropdown and the dark/light switch side by side, so it fits the sidebar. */
   .theme-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin-top: 10px;
     font: 12px var(--mono); color: var(--muted); }
@@ -198,12 +94,12 @@
   html, body { margin: 0; height: 100%; }
   body {
     background: var(--bg);
-    color: var(--text); font: 16px/1.4 BrandSans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); font: 16px/1.4 var(--sans);
     display: flex; flex-direction: column; min-height: 100vh;
   }
 
-  /* Background: slow glows cycling through brand colours, under the dot field. */
-  @property --glow { syntax: "<color>"; inherits: false; initial-value: #6226fb; }
+  /* Background: slow glows cycling through the theme's glow colours, under the dot field. */
+  @property --glow { syntax: "<color>"; inherits: false; initial-value: #4f46e5; }
   .glow { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
   .glow span {
     position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .5;
@@ -219,10 +115,10 @@
     100% { transform: translate(10vw, -6vh) scale(.9); }
   }
   @keyframes cycle {
-    0%, 100% { --glow: #6226fb; }
-    25% { --glow: #fd2bf2; }
-    50% { --glow: #2bbafd; }
-    75% { --glow: #7545fb; }
+    0%, 100% { --glow: var(--glow-a); }
+    25% { --glow: var(--glow-b); }
+    50% { --glow: var(--glow-c); }
+    75% { --glow: var(--glow-d); }
   }
   #dots { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; color: var(--dot-color); fill: var(--dot-fill); }
   @media (prefers-reduced-motion: reduce) { .glow span { animation: none; } }
@@ -475,7 +371,7 @@
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     transition: transform .6s cubic-bezier(.2,.8,.2,1), background .4s, box-shadow .4s;
   }
-  .row.bump { background: rgb(98 38 251 / .35); box-shadow: 0 0 0 2px var(--lime) inset, 0 0 32px rgb(129 254 160 / .25); }
+  .row.bump { background: color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: 0 0 0 2px var(--lime) inset, 0 0 32px rgb(129 254 160 / .25); }
   .rank {
     width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
     font: 600 24px var(--mono); background: var(--panel-2); color: var(--text);
@@ -511,7 +407,7 @@
     98%, 100% { transform: perspective(300px) translateY(0) rotateY(360deg) scale(1, 1); }
   }
   @media (prefers-reduced-motion: reduce) { .rank, .mrank { animation: none !important; background-position: 50% 0 !important; } }
-  .r1 { border-color: rgb(246 235 97 / .55); background: linear-gradient(90deg, rgb(98 38 251 / .45), var(--glass) 70%); }
+  .r1 { border-color: rgb(246 235 97 / .55); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), var(--glass) 70%); }
   /* Time's up: the podium grows and pulses pink while the confetti runs; everyone else steps back. */
   #confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
   body.celebrate .row:not(.win) { opacity: .55; }
@@ -553,7 +449,6 @@
   .chip.on { background: var(--fuchsia); color: #fff; box-shadow: 0 0 10px rgb(253 43 242 / .45); }
   .chip.part { background: rgb(253 43 242 / .45); color: #fff; }
   /* Accent core drenches the board, so the earned chips go pale and need dark letters. */
-  :root[data-theme="accent-core-dark"] .chip.on { color: #14003D; }
   .chip sub { font-size: 9px; line-height: 1; margin: 5px 0 0 1px; opacity: .9; }
   .chip:has(sub) { display: flex; align-items: center; justify-content: center; width: auto; min-width: 22px; padding: 0 5px; }
   /* Smallest image in the room: a crown over the A chip. */
@@ -692,7 +587,7 @@
   body.dashboard-view #menuToggle { display: none !important; }
 
   /* Dashboard: a sidebar, a header, summary cards, then the pot and the controls, all within one window. */
-  .dash[hidden] { display: none; }
+  .dash[hidden], .team[hidden] { display: none; }
   body.dashboard-view { background: var(--dash-bg); height: 100vh; overflow: hidden; }
   body.dashboard-view .stage { display: none; }
   .dash { display: grid; grid-template-columns: 250px minmax(0, 1fr); height: 100vh; }
@@ -756,7 +651,7 @@
   .rail-mark { display: none; }
   body.dash-collapsed .rail-mark { display: grid; place-items: center; width: 100%; padding: 2px 0 12px; margin-bottom: 2px;
     border-bottom: 1px solid var(--line); color: var(--text); pointer-events: none; user-select: none; }
-  body.dash-collapsed .rail-mark svg { width: 28px; height: 28px; }
+  body.dash-collapsed .rail-mark img { width: 28px; height: 28px; object-fit: contain; }
   body.dash-collapsed .dash-nav { width: 100%; }
   body.dash-collapsed .dash-nav button { position: relative; justify-content: center; padding: 0; height: 40px; }
   body.dash-collapsed .dash-nav .nav-ico { width: 32px; height: 32px; border-radius: 8px; }
@@ -770,7 +665,7 @@
   body.dash-collapsed .dash-nav button::after, body.dash-collapsed .dash-collapse::after {
     content: attr(data-label); position: absolute; left: calc(100% + 12px); top: 50%; transform: translate(-4px, -50%);
     padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--glass-solid); color: var(--text);
-    font: 600 13px/1.2 BrandSans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; white-space: nowrap;
+    font: 600 13px/1.2 var(--sans); white-space: nowrap;
     box-shadow: 0 6px 18px rgb(0 0 0 / .3); opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; z-index: 30; }
   body.dash-collapsed .dash-nav button:hover::after, body.dash-collapsed .dash-nav button:focus-visible::after,
   body.dash-collapsed .dash-collapse:hover::after, body.dash-collapsed .dash-collapse:focus-visible::after {
@@ -790,7 +685,7 @@
   .live-badge.error { color: var(--orange-text); border-color: var(--orange); }
   .live-badge .live-tip { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: max-content; max-width: 420px;
     padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--glass-solid); color: var(--text);
-    font: 13px/1.4 BrandSans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; overflow-wrap: anywhere;
+    font: 13px/1.4 var(--sans); letter-spacing: 0; text-transform: none; white-space: normal; overflow-wrap: anywhere;
     box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
   .live-badge:hover .live-tip, .live-badge:focus .live-tip { display: block; }
 
@@ -931,7 +826,7 @@
   .auth-alert.unnamed-alert { border-color: var(--warn); border-left-width: 6px; background: color-mix(in srgb, var(--warn) 18%, transparent); }
   .auth-alert.unnamed-alert .auth-icon { color: var(--warn); font-size: 26px; }
   .alert-kicker { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 5px; vertical-align: 1px;
-    font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; background: var(--warn); color: #14003D; }
+    font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; background: var(--warn); color: var(--on-bright); }
   /* Light themes' --warn is a dark shade for text, which tints to brown: use the brand amber for the stripe, tint and label instead. */
   :root[data-mode="light"] .auth-alert.unnamed-alert { border-color: #E0A800; background: rgb(248 194 34 / .16); }
   :root[data-mode="light"] .alert-kicker { background: #F8C222; }
@@ -1054,7 +949,7 @@
   .sim-stat span { font-size: 12px; color: var(--muted); }
   .sim-stat.warn b { color: var(--orange-text); }
   .sim-tiers { grid-column: 1 / -1; display: flex; height: 22px; border-radius: 6px; overflow: hidden; font: 600 11px/22px var(--mono); }
-  .sim-tiers i { font-style: normal; text-align: center; color: #14003D; white-space: nowrap; overflow: hidden; }
+  .sim-tiers i { font-style: normal; text-align: center; color: var(--on-bright); white-space: nowrap; overflow: hidden; }
   .sim-tiers .g { background: #F5C84B; } .sim-tiers .s { background: #C9CED6; } .sim-tiers .b { background: #D99A6C; }
   .sim-h { margin: 14px 0 6px; font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
   .sim-table td, .sim-table th { font: 12.5px var(--mono); text-align: right; white-space: nowrap; }
@@ -1064,7 +959,7 @@
   .sim-form .sim-lab { display: flex; align-items: center; gap: 5px; }
   .sim-i { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--muted);
     font: 600 10px/14px var(--mono); padding: 0; cursor: pointer; text-align: center; }
-  .sim-i[aria-expanded="true"] { background: var(--cyan); color: #14003D; border-color: var(--cyan); }
+  .sim-i[aria-expanded="true"] { background: var(--cyan); color: var(--on-bright); border-color: var(--cyan); }
   .sim-tip { font-size: 11.5px; line-height: 1.4; color: var(--text-soft); background: var(--dash-bg); border-left: 2px solid var(--cyan); padding: 5px 8px; border-radius: 4px; }
   .sim-hist svg { width: 100%; height: auto; display: block; }
   .sim-hist text { font: 11px var(--mono); fill: var(--muted); }
@@ -1072,7 +967,7 @@
   .sim-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
   .sim-game { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; }
   .sim-game h4 { margin: 0 0 6px; display: flex; justify-content: space-between; font: 600 12px var(--mono); }
-  .sim-game h4 .m { padding: 0 6px; border-radius: 4px; color: #14003D; }
+  .sim-game h4 .m { padding: 0 6px; border-radius: 4px; color: var(--on-bright); }
   .sim-game h4 .m.g { background: #F5C84B; } .sim-game h4 .m.s { background: #C9CED6; } .sim-game h4 .m.b { background: #D99A6C; }
   .sim-game ol { margin: 0; padding-left: 0; list-style: none; }
   .sim-game li { display: grid; grid-template-columns: 58px 1fr auto; gap: 6px; padding: 2px 0; border-top: 1px dashed var(--line); }
@@ -1112,7 +1007,7 @@
   .hist-table td { font: 12.5px/1.45 var(--mono); vertical-align: top; }
   .hist-table td.hist-v { overflow-wrap: anywhere; color: var(--text-soft); }
   .hist-table td.hist-src { color: var(--muted); white-space: nowrap; }
-  @keyframes log-fresh { from { background: rgb(98 38 251 / .25); } }
+  @keyframes log-fresh { from { background: color-mix(in srgb, var(--accent) 25%, transparent); } }
   .event-log td small { color: var(--muted); font-size: 12px; }
   .event-log td.time small { display: block; font-size: 11px; }
   .event-log .ev-who { font-weight: 600; }
@@ -1242,7 +1137,7 @@
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div class="topbar">
   <div class="brand">
-    <img src="assets/org-logo.svg" alt="Logo">
+    <img class="org-logo" alt="" hidden><span class="org-name" hidden></span>
     <span class="x" id="partnerX" hidden>×</span>
     <span class="partner" id="partner" hidden title="Click to change or remove the partner logo"><img id="partnerLogo" alt="Partner logo"></span>
   </div>
@@ -1255,8 +1150,8 @@
   </div>
   <div class="title">
     <div class="eyebrow"><span id="ctfEvent">Capture the Flag</span><span class="sep">·</span><span id="eventDate"></span></div>
-    <h1 id="ctfTitle">Operation Lighthouse</h1>
-    <div class="subtitle" id="ctfSubtitle">Secure the Supply Chain</div>
+    <h1 id="ctfTitle">Capture the Flag</h1>
+    <div class="subtitle" id="ctfSubtitle"></div>
     <div class="stats" id="stats">Waiting for players</div>
     <div class="latest" id="latest"></div>
   </div>
@@ -1335,8 +1230,8 @@
 </div>
 <p class="note">Ranked by flags captured, then bonus points<span id="rankNote"></span>, then least time from start to last capture.
   Bonus points: A 1 (+1 for the smallest image) · B 1 per correct answer · every other challenge 1 each.</p>
-<section class="team" aria-label="Lanternfish team here today">
-  <span class="team-label" id="teamLabel">Lanternfish team<br>here today</span>
+<section class="team" aria-label="Ask us for help">
+  <span class="team-label" id="teamLabel">Ask us<br>for help</span>
   <ul id="teamList"></ul>
 </section>
 
@@ -1350,7 +1245,7 @@
       <h3>CTF</h3>
       <div class="ctl-group">
         <select id="ctfSelect" title="Which CTF this dashboard controls"></select>
-        <button id="ctfEdit" title="Title, track, invites, pot, Lanternfish team and links for this CTF">Settings</button>
+        <button id="ctfEdit" title="Title, track, invites, pot, team and links for this CTF">Settings</button>
         <button id="ctfNew" title="Set up another CTF, to run alongside this one">New CTF</button>
         <button id="ctfStream" hidden></button>
       </div>
@@ -1390,7 +1285,7 @@
         <option value="first">First name only</option>
       </select>
       <button id="unhide" hidden>Show hidden</button>
-      <button id="partnerEdit" title="Show a partner company's logo next to the host's">Partner logo</button>
+      <button id="partnerEdit" title="Show a partner company's logo next to yours">Partner logo</button>
       <button id="partnerTile" title="Put the partner logo on a white tile, for logos that don't read well on dark backgrounds">Logo tile: off</button>
       <button id="openPublic" title="Open a public-facing view without the control menu">Open public view</button>
       <button id="fullscreen">Full screen</button>
@@ -1416,9 +1311,9 @@
 </footer>
 <div class="dash" id="dash" hidden>
   <aside class="dash-side" id="dashSide">
-    <div class="rail-mark" aria-hidden="true"><svg viewBox="-1 -1 23 21"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M17.06 10.832a6.7 6.7 0 0 0 .251-1.861c0-4.22-3.476-8.971-6.95-8.971C6.89 0 3.413 4.75 3.413 8.97c0 .92.165 1.74.46 2.458l-2.088-.118c-.85-.048-1.633.56-1.5 1.405.05.327.149.663.324.952-.59.417-.832 1.184-.354 1.786.481.603 1.187 1.159 2.156 1.159 1.05 0 1.683-.273 2.067-.615q.041.226.177.436c.472.718 1.253 1.509 2.407 1.509 1.965 0 2.184-1.239 2.294-1.86l.024-.134 1.313-.659 1.313.66.024.133c.11.621.33 1.86 2.294 1.86 1.154 0 1.936-.79 2.407-1.51a1 1 0 0 0 .052-.085c.37.16.86.265 1.51.265.968 0 1.674-.556 2.155-1.16.588-.739.088-1.729-.811-2.01l-.298-.094c.873-.454 1.002-1.31.908-2.062-.105-.848-1.026-1.214-1.83-.932zm-6.367 4.445h-.002z"/></svg></div>
+    <div class="rail-mark" aria-hidden="true"><img class="org-mark" id="railMark" src="assets/flag.svg" alt=""></div>
     <div class="dash-brand" id="dashBrand">
-      <img src="assets/org-logo.svg" alt="Logo">
+      <img class="org-logo" alt="" hidden><span class="org-name" hidden></span>
       <small>Leaderboard dashboard</small>
     </div>
     <nav class="dash-nav" id="dashNav">
@@ -1438,7 +1333,7 @@
   <div class="dash-main">
     <div class="dash-head">
       <div class="dash-title">
-        <h1 id="dashTitle">Operation Lighthouse</h1>
+        <h1 id="dashTitle">Capture the Flag</h1>
         <p id="dashSub"></p>
       </div>
       <div class="dash-head-actions" id="dashActions">
@@ -1450,21 +1345,13 @@
             <h4>Theme</h4>
             <div class="theme-pick" title="The dashboard's theme, in this browser only"><span>Dashboard</span>
               <select id="themePick" aria-label="Dashboard theme">
-                <option value="classic">Classic</option>
-                <option value="ink">Ink</option>
-                <option value="accent-core">Accent core</option>
-                <option value="fuchsia">Fuchsia</option>
-                <option value="aqua">Aqua</option>
+                <option value="slate">Slate</option>
                 <option value="high-contrast">High contrast</option>
               </select>
               <button type="button" class="mode-switch" id="themeMode" role="switch" aria-checked="false" aria-label="Dashboard light mode"></button></div>
                   <div class="theme-pick" title="The board's theme, for every screen showing this CTF's board. Add ?theme=… to one screen's address to pin it instead."><span>Board</span>
               <select id="boardThemePick" aria-label="Board theme">
-                <option value="classic">Classic</option>
-                <option value="ink">Ink</option>
-                <option value="accent-core">Accent core</option>
-                <option value="fuchsia">Fuchsia</option>
-                <option value="aqua">Aqua</option>
+                <option value="slate">Slate</option>
                 <option value="high-contrast">High contrast</option>
               </select>
               <button type="button" class="mode-switch" id="boardThemeMode" role="switch" aria-checked="false" aria-label="Board light mode"></button></div>
@@ -1715,7 +1602,7 @@
       </label>
       <label title="Its labs, stages and bonus challenges">Game <select name="game"></select>
         <span class="field-hint">Which labs, stages and bonus challenges the board scores. Picking one fills in its tracks.</span></label>
-      <label class="check" title="Lanternfish and Instruqt accounts are left off the board unless this is on">
+      <label class="check" title="Staff accounts (Instruqt's, and your org's staff email domains) are left off the board unless this is on">
         <input type="checkbox" name="includeStaff"> Show staff accounts (for test runs)</label>
     </fieldset>
     <fieldset data-mode="live">
@@ -1751,10 +1638,10 @@
     </fieldset>
     <fieldset class="wide">
       <legend>On screen</legend>
-      <label>Team label <input name="teamLabel" placeholder="Lanternfish team | here today">
-        <span class="field-hint">Shown in capitals above the team. Put <code>|</code> where the line breaks: <code>Lanternfish team | here today</code>.</span></label>
-      <label>Lanternfish team, one per line: name | role | image
-        <textarea name="team" rows="4" placeholder="Marina Reyes | Staff Developer Relations Engineer | assets/team/marina-reyes.png"></textarea></label>
+      <label>Team label <input name="teamLabel" placeholder="Ask us | for help">
+        <span class="field-hint">Shown in capitals above the team. Put <code>|</code> where the line breaks: <code>Ask us | for help</code>.</span></label>
+      <label>Team on screen, one per line: name | role | image
+        <textarea name="team" rows="4" placeholder="Marina Reyes | Facilitator | /org/assets/team/marina-reyes.png"></textarea></label>
       <label>Join link <input name="linkJoin" placeholder="https://"></label>
       <label>Survey link <input name="linkSurvey" placeholder="https://"></label>
       <label>Lab B link <input name="linkLabb" placeholder="https://, empty for a one-lab game"></label>
@@ -1774,13 +1661,13 @@
 
 <script>
 (() => {
-  // The game being scored comes from the CTF's profile (games.py); opened as a file, it is Operation Lighthouse.
+  // The game being scored comes from the CTF's profile (games/*.json); opened as a file, it is a one-lab example.
   // Stages are numbered across labs, Lab A's first, and a sandbox's lab is worked out from the stage names its
   // setup prints, so "Stage 0 complete!" from Lab B counts as Lab B's first stage.
-  const LIGHTHOUSE = {
-    labs: [{ name: '', stages: ['Recon', 'Harden the Fortress', 'Patch the Pipes', 'Trust but Verify', 'Bonus Round'] }],
+  const EXAMPLE_GAME = {
+    labs: [{ name: '', stages: ['Recon', 'Trim the Wick', 'Fix the Lens', 'Log the Ships', 'Bonus Round'] }],
     bonus: { lab: 0, stage: 4 },
-    bonus_names: { A: 'Smallest Image', B: 'SBOM Detective', C: 'Sign Your Own', D: 'Write a Policy', E: 'CI/CD Gate' }
+    bonus_names: { A: 'Smallest Image', B: 'Logbook', C: 'Foghorn', D: 'Storm Watch', E: 'Night Shift' }
   };
   function makeGame(profile) {
     const labs = profile.labs, offsets = [], stages = [], labOf = [];
@@ -1809,7 +1696,7 @@
       }
     };
   }
-  const BOOT_PROFILE = window.CTF_BOOT?.config?.profile || LIGHTHOUSE;
+  const BOOT_PROFILE = window.CTF_BOOT?.config?.profile || EXAMPLE_GAME;
   let GAME = { ...makeGame(BOOT_PROFILE), profile: BOOT_PROFILE };
   // Scoring from the bonus round's assignment: A is 1 point (+1 more for the smallest image, added in build()),
   // B is 1 point per correct SBOM answer (0-4), and C, D and E are 1 point each.
@@ -1836,8 +1723,10 @@
   }
   // No working image of this app is under 1 MB, so smaller answers are typos or made up and can't win the size race.
   const MIN_IMAGE_BYTES = 1e6;
+  // The org running the event (org.json, via serve.py): its name, logos, themes and staff email domains.
+  const ORG = window.CTF_BOOT?.org || { name: '', logo: '', logoLight: '', mark: '', theme: '', themes: [], staffDomains: ['instruqt.com'] };
   // Accounts to hide once an activity report tells us their email.
-  const EXCLUDE_EMAIL = [/@instruqt\.com$/i, /@lanternfish\.example$/i];
+  const isStaffEmail = email => ORG.staffDomains.includes(String(email || '').toLowerCase().split('@')[1] || '');
   const LINE = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+(\S+)\s+([A-Z]+):\s?(.*)$/;
 
   const $ = id => document.getElementById(id);
@@ -1873,28 +1762,49 @@
   };
 
   // ---------- themes ----------
-  // A theme is a family (Lanternfish, High contrast) and a mode (dark, light), stored together as
+  // A theme is a family (Slate, High contrast, or one of the org's) and a mode (dark, light), stored together as
   // "<family>-<mode>". Two separate choices: the dashboard's is per browser (it's your screen); the board's
   // is a setting of the CTF, so every screen showing the board follows it live, including one on another
   // computer. Both are set from the dashboard's sidebar. ?theme= in an address wins over either, to pin
-  // one screen. The colour tokens are on :root in the stylesheet.
-  const FAMILIES = ['classic', 'ink', 'accent-core', 'fuchsia', 'aqua', 'high-contrast'];
+  // one screen. The colour tokens are on :root in the stylesheet; an org's themes come in as stylesheets of their own.
+  for (const css of new Set(ORG.themes.map(t => t.css)))
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: css }));
+  for (const t of ORG.themes) {
+    for (const sel of document.querySelectorAll('#themePick, #boardThemePick'))
+      sel.append(Object.assign(document.createElement('option'), { value: t.id, textContent: t.label }));
+  }
+  const FAMILIES = ['slate', 'high-contrast', ...ORG.themes.map(t => t.id)];
+  const DEFAULT_THEME = /^(.*)-(dark|light)$/.test(ORG.theme) && FAMILIES.includes(ORG.theme.replace(/-(dark|light)$/, '')) ? ORG.theme : 'slate-dark';
   const normTheme = t => {
     if (t === 'high-contrast') t = 'high-contrast-dark';  // the name before light mode existed
     const m = String(t || '').match(/^(.*)-(dark|light)$/);
-    return m && FAMILIES.includes(m[1]) ? { family: m[1], mode: m[2], name: t } : { family: 'classic', mode: 'dark', name: 'classic-dark' };
+    if (m && FAMILIES.includes(m[1])) return { family: m[1], mode: m[2], name: t };
+    const [, family, mode] = DEFAULT_THEME.match(/^(.*)-(dark|light)$/);
+    return { family, mode, name: DEFAULT_THEME };
   };
   const themeFor = () => normTheme(query.get('theme') || (view === 'dashboard'
-    ? store.get('ctf-dash-theme', 'classic-dark') : store.get('ctf-board-theme', 'classic-dark')));
+    ? store.get('ctf-dash-theme', DEFAULT_THEME) : store.get('ctf-board-theme', DEFAULT_THEME)));
+  // The org's logo and mark, with its light-theme logo when it has one; its name where there's no logo.
+  function applyOrg(mode) {
+    const logo = mode === 'light' && ORG.logoLight || ORG.logo;
+    for (const img of document.querySelectorAll('img.org-logo')) {
+      img.hidden = !logo;
+      if (logo) { img.src = logo; img.alt = ORG.name; }
+      img.nextElementSibling.hidden = !!logo || !ORG.name;
+      img.nextElementSibling.textContent = ORG.name;
+    }
+    if (ORG.mark) { $('railMark').src = ORG.mark; $('favicon').href = ORG.mark; }
+  }
   function applyTheme() {
     const t = themeFor();
     const root = document.documentElement;
-    if (t.name === 'classic-dark') delete root.dataset.theme; else root.dataset.theme = t.name;
+    root.dataset.theme = t.name;
     root.dataset.mode = t.mode;
+    applyOrg(t.mode);
     // The mark field reads its colours on resize, so nudge it to pick up the new theme's.
     dispatchEvent(new Event('resize'));
     for (const [pick, mode, key] of [['themePick', 'themeMode', 'ctf-dash-theme'], ['boardThemePick', 'boardThemeMode', 'ctf-board-theme']]) {
-      const cur = normTheme(store.get(key, 'classic-dark'));
+      const cur = normTheme(store.get(key, DEFAULT_THEME));
       const sel = document.getElementById(pick), sw = document.getElementById(mode);
       if (sel) sel.value = cur.family;
       if (sw) sw.setAttribute('aria-checked', String(cur.mode === 'light'));
@@ -1903,10 +1813,10 @@
   applyTheme();
   for (const [pick, mode, key] of [['themePick', 'themeMode', 'ctf-dash-theme'], ['boardThemePick', 'boardThemeMode', 'ctf-board-theme']]) {
     document.getElementById(pick)?.addEventListener('change', e => {
-      store.set(key, `${e.target.value}-${normTheme(store.get(key, 'classic-dark')).mode}`); applyTheme();
+      store.set(key, `${e.target.value}-${normTheme(store.get(key, DEFAULT_THEME)).mode}`); applyTheme();
     });
     document.getElementById(mode)?.addEventListener('click', () => {
-      const cur = normTheme(store.get(key, 'classic-dark'));
+      const cur = normTheme(store.get(key, DEFAULT_THEME));
       store.set(key, `${cur.family}-${cur.mode === 'light' ? 'dark' : 'light'}`); applyTheme();
     });
   }
@@ -1920,22 +1830,15 @@
   let people = store.get('ctf-people', {});   // participant id -> { first, last, company, email } from a CSV report
   let seenNames = store.get('ctf-seen', {});  // participant id -> { name, email } from `instruqt active-users`
   let aliases = store.get('ctf-aliases', {}); // participant id -> custom name, or '-' to hide
-  let includeStaff = store.get('ctf-include-staff', false); // show Lanternfish and Instruqt accounts, for test runs
+  let includeStaff = store.get('ctf-include-staff', false); // show staff accounts, for test runs
   let merges = {};                            // restarted sandbox id -> original participant id, from merges.json
   let replay = null;                          // { at, speed, wall, countdown, display } while serve.py replays a saved log
   let potState = {
     spent_total: 0, pot_remaining: 10000, cards_by_team: {}, tier: 'gold',
     thresholds: { gold: 7000, silver: 4000 }, pot_start: 10000, purchases: []
   };
-  const displayConfig = {
-    teamLabel: 'Lanternfish team\nhere today',
-    team: [
-      { name: 'Sam Okoro', role: 'Sales Engineer', image: 'assets/team/sam-okoro.jpg' },
-      { name: 'Priya Nair', role: 'Account Executive', image: 'assets/team/priya-nair.jpg' },
-      { name: 'Marina Reyes', role: 'Staff Developer Relations Engineer', image: 'assets/team/marina-reyes.png' }
-    ],
-    links: {}
-  };
+  const TEAM_LABEL = ORG.teamLabel || 'Ask us\nfor help';
+  const displayConfig = { teamLabel: TEAM_LABEL, team: [], links: {} };
   let showHidden = false;
   let prevSolved = new Map();
   let prevRanks = new Map();
@@ -1984,7 +1887,7 @@
       b.id = id; b.last = t;
       return b;
     };
-    const BOX_NOTE = /WARNING|ERROR|fail|Using the grype|Bonus F|Skipping|Installing|ready|not available/i;
+    const BOX_NOTE = /WARNING|ERROR|fail|Skipping|Installing|ready|not available/i;
     const endAnswer = sandbox => {
       const a = answering.get(sandbox);
       answering.delete(sandbox);
@@ -2211,7 +2114,7 @@
         bonusCount: bonusPoints(p.bonus?.items),
         elapsed: lastCapture === null ? Infinity : (lastCapture - p.start) / 1000,
         // A staff account you've renamed is one you want on the board, so a name overrides the staff rule.
-        hidden: aliases[p.id] === '-' || (!includeStaff && !aliases[p.id] && (EXCLUDE_EMAIL.some(rx => rx.test(info.email || '')) || /^test$/i.test(info.company || '')))
+        hidden: aliases[p.id] === '-' || (!includeStaff && !aliases[p.id] && (isStaffEmail(info.email) || /^test$/i.test(info.company || '')))
       };
     });
     // Bonus A: the smallest image among the players on the board earns one more point; ties share it.
@@ -2390,7 +2293,7 @@
       const y = bottom - 8 - (v / coinValue / n) * h;
       return `<line x1="${left - 4}" y1="${y}" x2="${right}" y2="${y}" stroke="${color}" stroke-dasharray="4 3" opacity=".9"/>
         <text class="coin-label" x="${right + 3}" y="${y + 3}" fill="${color}">${name}</text>
-        <text class="coin-label" x="${right + 3}" y="${y + 14}" fill="rgb(241 236 254 / .6)">${fmtNum(v)}</text>`;
+        <text class="coin-label" x="${right + 3}" y="${y + 14}" fill="var(--muted)">${fmtNum(v)}</text>`;
     };
     return `<defs><linearGradient id="potCoinEdge" x1="0" x2="1"><stop offset="0" stop-color="#7a5200"/>
         <stop offset=".35" stop-color="#c8901a"/><stop offset=".6" stop-color="#e3b23c"/><stop offset="1" stop-color="#7a5200"/></linearGradient></defs>
@@ -3473,7 +3376,8 @@
   const confetti = (() => {
     const canvas = $('confetti'), ctx = canvas.getContext('2d');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const COLORS = ['#fd2bf2', '#7af0fe', '#81fea0', '#f6eb61', '#6226fb', '#fe5b3c', '#c0a8fd', '#ffffff'];
+    const css = getComputedStyle(document.documentElement);
+    const COLORS = ['--fuchsia', '--cyan', '--lime', '--yellow', '--accent', '--orange', '--accent-highlight'].map(v => css.getPropertyValue(v).trim()).concat('#ffffff');
     const GRAVITY = .0011, DRAG = .9985;
     const rand = (a, b) => a + Math.random() * (b - a);
     let w = 0, h = 0, parts = [], on = false, running = false, last = 0, nextBurst = 0;
@@ -3659,7 +3563,7 @@
           : '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 1.8v10.4a.8.8 0 0 0 1.2.7l8.2-5.2a.8.8 0 0 0 0-1.4L4.7 1.1a.8.8 0 0 0-1.2.7z"/></svg>';
       }
       go.disabled = $('clockGo').disabled || !canEdit;
-      go.title = replay ? 'Fixed by the replay' : !left ? "Time's up: Reset under Session to run it again" : `${what} the countdown`;
+      go.title = replay ? 'Fixed by the replay' : waitingReplay() ? 'Play the replay' : !left ? "Time's up: Reset under Session to run it again" : `${what} the countdown`;
       go.setAttribute('aria-label', go.title);
     }
     if (replay) {
@@ -3682,8 +3586,11 @@
     renderEvents();
     renderOverview();
   }
+  // A replay that hasn't started yet has no replay state, only its mode: play starts it.
+  const waitingReplay = () => !replay && BOOT?.config?.mode === 'replay';
   function toggleClock() {
     if (replay) return replayCommand(replay.paused ? 'play' : 'pause');
+    if (waitingReplay()) return replayCommand('play');
     if (timer.endsAt) timer = { duration: timer.duration, left: remaining() };
     else if (timer.left > 0) timer = { duration: timer.duration, endsAt: Date.now() + timer.left };
     saveClock();
@@ -3773,8 +3680,8 @@
     const bctx = base.getContext('2d');
     let w = 0, h = 0, radius = settings[0].radius, pitch = 24, cols = 0, rows = 0, startX = 0, startY = 0;
     let dpr = 1;
-    let color = '#9d7af6';
-    let fill = '#c0a8fd';
+    let color = '#64748b';
+    let fill = '#a5b4fc';
     let target = null;
     let smooth = null;
     let anim = false;
@@ -3992,8 +3899,8 @@
   // ---------- join and survey links ----------
   // The box takes turns between the two links; from a third of the way through the countdown it stays on the survey.
   const CARDS = {
-    join: { label: 'Join the CTF', note: '', link: 'https://example.com/join' },
-    survey: { label: 'What should we build next?', note: 'One minute · anonymous', link: 'https://example.com/feedback' },
+    join: { label: 'Join the CTF', note: '', link: '' },
+    survey: { label: 'What should we build next?', note: 'One minute · anonymous', link: '' },
     // A second lab's invite: from its start time (HH:MM, local) it takes the join code's place and holds the box,
     // over the survey, until the countdown runs out. Empty means a one-lab game.
     labb: { label: 'Join Lab B', note: 'The second lab', link: '' }
@@ -4014,7 +3921,7 @@
   function renderTeam() {
     const list = $('teamList');
     list.innerHTML = '';
-    const label = String(displayConfig.teamLabel || 'Lanternfish team\nhere today').split('\n');
+    const label = String(displayConfig.teamLabel || TEAM_LABEL).split('\n');
     $('teamLabel').textContent = `${label[0] || 'Team'} ${label[1] ?? 'here today'}`.trim();
     const members = Array.isArray(displayConfig.team) ? displayConfig.team : [];
     for (const m of members) {
@@ -4028,10 +3935,10 @@
     $('teamList').parentElement.hidden = members.length === 0;
   }
 
-  // The Lanternfish team on screen is set per CTF: { teamLabel, team: [{ name, role, image }] }.
+  // The team on screen is set per CTF: { teamLabel, team: [{ name, role, image }] }.
   function applyDisplay(cfg) {
     if (!cfg) return;
-    if (cfg.teamLabel !== undefined) displayConfig.teamLabel = String(cfg.teamLabel || 'Lanternfish team\nhere today');
+    if (cfg.teamLabel !== undefined) displayConfig.teamLabel = String(cfg.teamLabel || TEAM_LABEL);
     if (Array.isArray(cfg.team)) displayConfig.team = cfg.team;
     renderTeam();
   }
@@ -4044,7 +3951,7 @@
     const n = qr.getModuleCount(), pad = 2;
     let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + pad} ${r + pad}h1v1h-1z`;
-    return `<svg viewBox="0 0 ${n + pad * 2} ${n + pad * 2}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#14003d" d="${d}"/></svg>`;
+    return `<svg viewBox="0 0 ${n + pad * 2} ${n + pad * 2}" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--qr-ink)" d="${d}"/></svg>`;
   }
 
   function fillCard(kind) {
@@ -4172,7 +4079,7 @@
   setInterval(tickCard, 1000);
 
   // ---------- partner logo ----------
-  // Shown next to the host's, optionally on a white tile. A picked image is kept in the browser as a data URL.
+  // Shown next to the org's logo, optionally on a white tile. A picked image is kept in the browser as a data URL.
   let partnerLogo = query.get('partner') ?? store.get('ctf-partner', 'assets/partner-logo.svg');
   let partnerTile = store.get('ctf-partner-tile', false);
   function drawPartner() {
@@ -4443,7 +4350,7 @@
   F.game.onchange = () => {
     const typed = F.track.value.trim();
     const presetTracks = Object.keys(GAMES).map(gameTracks);
-    if (gameTracks(F.game.value) && (!typed || presetTracks.includes(typed) || typed === 'lanternfish-labs/ctf-operation-lighthouse')) {
+    if (gameTracks(F.game.value) && (!typed || presetTracks.includes(typed))) {
       F.track.value = gameTracks(F.game.value);
     }
   };
@@ -4459,7 +4366,7 @@
     const custom = typeof c.game === 'object' && c.game;
     F.game.innerHTML = Object.keys(GAMES).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('') +
       (custom ? '<option value="custom">its own profile</option>' : '');
-    F.game.value = custom ? 'custom' : c.game || 'lighthouse';
+    F.game.value = custom ? 'custom' : c.game || BOOT.defaultGame;
     F.includeStaff.checked = !isNew && includeStaff;
     F.invites.value = (c.invites || []).join(' ');
     F.streaming.checked = !!c.streaming;
@@ -4500,7 +4407,7 @@
       cards: F.cards.value
     };
     const display = {
-      teamLabel: F.teamLabel.value.split('|').map(s => s.trim()).filter(Boolean).join('\n') || 'Lanternfish team\nhere today',
+      teamLabel: F.teamLabel.value.split('|').map(s => s.trim()).filter(Boolean).join('\n') || TEAM_LABEL,
       team: F.team.value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(([n]) => n)
         .map(([name, role = '', image = '']) => ({ name, role, image }))
     };

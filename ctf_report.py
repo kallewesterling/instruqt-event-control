@@ -2,7 +2,7 @@
 """Package the log of a CTF run into a report of what every participant actually did.
 
     python3 ctf_report.py                                  # the CTF last picked in the dashboard
-    python3 ctf_report.py --ctf demo-nov                 # a CTF recorded in ctf.db
+    python3 ctf_report.py --ctf spring-ctf                 # a CTF recorded in ctf.db
     python3 ctf_report.py --fetch --since 2026-10-19T09:00:00Z --until 2026-10-19T11:00:00Z
     python3 ctf_report.py saved-log.txt instruqt-logs-export.json --names names.csv
 
@@ -31,6 +31,7 @@ import csv
 import html
 import io
 import json
+import mimetypes
 import re
 import statistics
 import subprocess
@@ -41,14 +42,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import games
+import org
 
 ROOT = Path(__file__).resolve().parent
 LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+(\S+)\s+([A-Z]+):\s?(.*)$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SETUP = re.compile(r"=== Setting up Stage (\d+)(?::\s*([^=]*?))?\s*(?:===.*)?$")
-DEFAULT_TRACK = "lanternfish-labs/ctf-operation-lighthouse"
-
-EXCLUDE_EMAIL = [re.compile(r"@instruqt\.com$", re.I), re.compile(r"@lanternfish\.example$", re.I)]
 UNITS = {"b": 1, "kb": 1e3, "mb": 1e6, "gb": 1e9, "tb": 1e12, "kib": 1024, "mib": 1024 ** 2, "gib": 1024 ** 3}
 MIN_IMAGE_BYTES = 1e6
 
@@ -241,7 +240,7 @@ def analyse(entries, names=None, merges=None, cutoff=None, include_hidden=False,
     but don't count towards the standings.
     spent maps participant ids to what they took from the shared pot, for runs with the pot on;
     it breaks ties after flags and bonus points, as on the board.
-    game is a games.Game, a preset name or a profile; Operation Lighthouse if not given.
+    game is a games.Game, a preset name or a profile; the default game if not given.
     """
     g = game if isinstance(game, games.Game) else games.Game(game)
     names, merges = names or {}, merges or {}
@@ -379,7 +378,7 @@ def analyse(entries, names=None, merges=None, cutoff=None, include_hidden=False,
         if alias and alias != "-":
             who["name"] = alias
         p.update(who)
-        is_staff = any(rx.search(who["email"]) for rx in EXCLUDE_EMAIL) or who["company"].lower() == "test"
+        is_staff = org.is_staff(who["email"]) or who["company"].lower() == "test"
         p["hidden"] = alias == "-" or (is_staff and not include_staff)
         if p["hidden"]:
             staff.append(p["id"])
@@ -582,12 +581,15 @@ def chart_svg(players, g):
     return "".join(out)
 
 
-def font_face(family, weight, file):
-    path = ROOT / "assets" / "fonts" / file
-    if not path.exists():
+def org_logo():
+    """The org's logo for the report's dark header, embedded so the report is one file; "" without one."""
+    path = org.file(org.config().get("logo"))
+    if not path:
         return ""
-    data = base64.b64encode(path.read_bytes()).decode()
-    return f"@font-face{{font-family:'{family}';font-weight:{weight};src:url(data:font/woff2;base64,{data}) format('woff2')}}"
+    if path.suffix.lower() == ".svg":
+        return path.read_text()
+    kind = mimetypes.guess_type(path.name)[0] or "image/png"
+    return f'<img src="data:{kind};base64,{base64.b64encode(path.read_bytes()).decode()}" alt="{html.escape(org.name())}">'
 
 
 def history_section(history):
@@ -614,7 +616,7 @@ def report_html(report, title, event_name, files, history=None):
     entries = [x for x in report["entries"] if x["p"] in report["sandboxes"]]
     first, last = (entries[0]["t"], entries[-1]["t"]) if entries else ("", "")
     zone = datetime.now().astimezone().strftime("%Z (UTC%z)")
-    logo = (ROOT / "assets" / "org-logo.svg").read_text() if (ROOT / "assets" / "org-logo.svg").exists() else ""
+    logo = org_logo()
     last_flag = g.flag_stages[-1]
     all_flags = [p for p in players if p["flags"] == g.flags]
     med_all = statistics.median([(ts(p["solved"][last_flag]) - ts(p["start"])).total_seconds() / 60 for p in all_flags]) if all_flags else None
@@ -681,20 +683,18 @@ def report_html(report, title, event_name, files, history=None):
     cutoff = f" Time was up at {local(report['cutoff'])}; later captures are shown but don't count." if report["cutoff"] else ""
     hidden = f" {report['hidden']} staff or hidden lab{'s' if report['hidden'] != 1 else ''} left out." if report["hidden"] else ""
     file_list = "".join(f"<li><code>{e(n)}</code></li>" for n in files)
-    fonts = font_face("BrandSans", 400, "BrandSans-Regular.woff2") + font_face("BrandSans", 700, "BrandSans-Bold.woff2")
 
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)} · {e(event_name)} · run report</title>
 <style>
-{fonts}
-:root {{ --ink:#14003d; --muted:#5b5478; --line:#e4defa; --accent:#6226fb; --soft:#f6f3ff; --red:#e0244a; --green:#16a35a; }}
+:root {{ --ink:#0f172a; --muted:#526075; --line:#e2e8f0; --accent:#4f46e5; --soft:#f5f7fb; --red:#e0244a; --green:#16a35a; }}
 * {{ box-sizing:border-box; }}
-body {{ margin:0; font-family:BrandSans,system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:#fff; line-height:1.45; }}
-header {{ background:#14003d radial-gradient(circle at 85% -20%, #6226fb 0, transparent 55%); color:#fff; padding:36px 48px 30px; }}
-header svg {{ height:22px; width:auto; }}
+body {{ margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:#fff; line-height:1.45; }}
+header {{ background:#0f172a radial-gradient(circle at 85% -20%, #4f46e5 0, transparent 55%); color:#fff; padding:36px 48px 30px; }}
+header svg, header img {{ height:22px; width:auto; }}
 header h1 {{ font-size:40px; margin:18px 0 4px; letter-spacing:-.01em; }}
-header p {{ margin:0; color:#c0a8fd; }}
+header p {{ margin:0; color:#c7d2fe; }}
 main {{ max-width:1180px; margin:0 auto; padding:28px 48px 60px; }}
 h2 {{ font-size:24px; margin:40px 0 12px; }}
 h3 {{ font-size:17px; margin:22px 0 6px; }}
@@ -718,7 +718,7 @@ a {{ color:var(--accent); text-decoration:none; }}
 .chart .who {{ text-anchor:end; fill:var(--ink); font-size:12px; }}
 .chart .tick {{ text-anchor:middle; fill:var(--muted); }}
 .chart .grid {{ stroke:var(--line); }}
-.chart .idle {{ fill:#e9e5f7; }}
+.chart .idle {{ fill:#e8ebf2; }}
 .chart .fail {{ stroke:var(--red); stroke-width:2; }}
 .chart .cap {{ fill:#fff; stroke:var(--ink); stroke-width:2; }}
 .chart .skip {{ stroke:var(--ink); stroke-width:2; fill:none; }}
@@ -787,7 +787,7 @@ A restarted lab is joined to the participant's first one when merges.json says s
 </main></body></html>'''
 
 
-def package(report, out_dir, title="Operation Lighthouse", event_name="Capture the Flag", names_used=None, merges=None,
+def package(report, out_dir, title="Capture the Flag", event_name="Capture the Flag", names_used=None, merges=None,
             replay=None, history=None):
     """Write the report folder and a zip next to it; returns (folder, zip path, zip bytes).
 
@@ -864,7 +864,7 @@ def main():
     ap.add_argument("--time-up", metavar="TIME", help="when time was up (UTC, e.g. 2026-10-19T10:30:00Z): later captures don't count")
     ap.add_argument("--include-hidden", action="store_true", help="keep staff labs and players hidden with '-'")
     ap.add_argument("--anonymize", action="store_true", help="use Player 1, Player 2... and leave out emails")
-    ap.add_argument("--title", help='default: the CTF\'s title, or "Operation Lighthouse"')
+    ap.add_argument("--title", help='default: the CTF\'s title, or the game\'s')
     ap.add_argument("--event", help='event name for the report header (default: the CTF\'s, or "Capture the Flag")')
     ap.add_argument("--out", help="output folder (default: reports/ctf-run-<date>)")
     args = ap.parse_args()
@@ -886,7 +886,10 @@ def main():
     if args.fetch:
         if not args.since:
             raise SystemExit("--fetch needs --since, e.g. --since 2026-10-19T09:00:00Z")
-        for track in args.track or (ctfdb.tracks(ctf) if ctf else None) or game.tracks or [DEFAULT_TRACK]:
+        tracks = args.track or (ctfdb.tracks(ctf) if ctf else None) or game.tracks
+        if not tracks:
+            raise SystemExit("--fetch needs a --track (team-slug/track-slug)")
+        for track in tracks:
             print(f"Fetching logs for {track} since {args.since}...", flush=True)
             entries += fetch_logs(args.cli, track, args.since, utc(args.until))
             sources.append(f"instruqt track logs {track}")
@@ -935,7 +938,7 @@ def main():
                      include_staff=include_staff)
     day = report["entries"][0]["t"][:10]
     out = Path(args.out) if args.out else ROOT / "reports" / (f"{ctf['slug']}-{day}" if ctf else f"ctf-run-{day}")
-    title = args.title or (ctf["title"] if ctf else "Operation Lighthouse")
+    title = args.title or (ctf["title"] if ctf else (games.PRESETS.get(args.game or games.DEFAULT) or {}).get("title") or "Capture the Flag")
     event = args.event or (ctf["event"] if ctf else "Capture the Flag")
     folder, zip_path, _ = package(report, out, title, event,
                                   None if args.anonymize else names_to_save(report, names), merges,

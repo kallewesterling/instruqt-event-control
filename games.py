@@ -1,45 +1,33 @@
 """What a CTF's game looks like: its labs and their stages, which stage is the bonus, and the bonus challenges.
 
-A CTF's config names a preset (`"game": "lighthouse"`) or holds a profile of its own in the same shape. Stages are
-numbered across labs, Lab A's first, so a two-lab game with four and six stages has stages 0 to 9; the log's
-per-lab numbers are turned into these by working out which lab each sandbox is playing.
+Games are JSON files named for their preset, in this repo's games/ and in the org folder's games/ (see org.py); an
+org's game replaces a built-in one of the same name. A CTF's config names a preset (`"game": "riptide"`) or holds a
+profile of its own in the same shape. Stages are numbered across labs, Lab A's first, so a two-lab game with four
+and six stages has stages 0 to 9; the log's per-lab numbers are turned into these by working out which lab each
+sandbox is playing.
 """
 import json
 import re
 from pathlib import Path
 
-PRESETS = {
-    "lighthouse": {
-        "title": "Operation Lighthouse",
-        "labs": [{"name": "", "stages": ["Recon", "Harden the Fortress", "Patch the Pipes", "Trust but Verify", "Bonus Round"]}],
-        "bonus": {"lab": 0, "stage": 4},
-        "bonus_names": {"A": "Smallest Image", "B": "SBOM Detective", "C": "Sign Your Own", "D": "Write a Policy",
-                        "E": "CI/CD Gate"},
-    },
-    "lighthouse-advanced": {
-        "title": "Operation Lighthouse (Advanced)",
-        "labs": [{"name": "", "track": "lanternfish-labs/ctf-operation-lighthouse-advanced",
-                  "stages": ["Recon", "Harden the Fortress", "Patch the Pipes", "Trust but Verify", "Bonus Round"]}],
-        "bonus": {"lab": 0, "stage": 4},
-        "bonus_names": {"A": "Smallest Image", "B": "SBOM Detective", "C": "Sign Your Own", "D": "Write a Policy",
-                        "E": "CI/CD Gate", "F": "The Calling Card"},
-    },
-    "riptide": {
-        "title": "Operation Riptide",
-        "labs": [
-            {"name": "Lab A: The Hunt", "track": "lanternfish-labs/riptide-dive",
-             "stages": ["Recon", "Deliberations", "Clear the Room", "The Roundtable"]},
-            {"name": "Lab B: The Unmasking", "track": "lanternfish-labs/riptide-trench",
-             "stages": ["Fresh Start", "The Swap", "The Suffix", "The Hidden Layer", "The Audit", "The Endgame"]},
-        ],
-        "bonus": {"lab": 1, "stage": 5},
-        "bonus_names": {"A": "Smallest Image", "B": "SBOM Detective", "C": "Sign Your Own", "D": "Write a Policy",
-                        "E": "The Confession"},
-    },
-}
-DEFAULT = "lighthouse"
+import org
+
+
+def _presets():
+    out = {}
+    for folder in org.games_folders():
+        for path in sorted(folder.glob("*.json")):
+            try:
+                out[path.stem] = json.loads(path.read_text())
+            except ValueError as e:
+                raise SystemExit(f"{path} isn't valid JSON: {e}") from None
+    return out
+
+
+PRESETS = _presets()
+DEFAULT = next((g for g in (org.config().get("game"), "riptide") if g in PRESETS), next(iter(PRESETS), None))
 BONUS_COLOR = "#e0c400"
-PALETTE = ["#2bbafd", "#7545fb", "#fd2bf2", "#fe5b3c", "#16a35a", "#0b7fab", "#a24bff", "#c4127a", "#b84300"]
+PALETTE = ["#38bdf8", "#818cf8", "#f472b6", "#fb923c", "#16a35a", "#0e7490", "#a78bfa", "#db2777", "#b45309"]
 
 
 def profile(game):
@@ -61,7 +49,7 @@ def profile(game):
     lab, stage = int(bonus["lab"]), int(bonus["stage"])
     if not (0 <= lab < len(labs) and 0 <= stage < len(labs[lab]["stages"])):
         raise ValueError("The bonus stage isn't one of the game's stages")
-    names = {k: str(v) for k, v in (game.get("bonus_names") or PRESETS[DEFAULT]["bonus_names"]).items()}
+    names = {k: str(v) for k, v in (game.get("bonus_names") or {}).items()}
     return {"labs": labs, "bonus": {"lab": lab, "stage": stage}, "bonus_names": names}
 
 
