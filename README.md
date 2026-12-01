@@ -129,7 +129,8 @@ my-org/
 | `game` | The game a new CTF scores by default |
 | `screen` | What a new CTF's screen starts with: `teamLabel`, `team` (`name`, `role`, `image`), `partner`, `links` (`join`, `survey`) |
 
-Paths are relative to the folder.
+Paths are relative to the folder. `python3 org.py check <folder>` checks it all: the files it names, the themes
+and the games.
 
 ### Themes
 
@@ -183,7 +184,8 @@ The board knows nothing about a lab except what its scripts print to the Instruq
 
 A setup script named `setup-<anything>` prints `=== Setting up Stage N: <name> ===`, which tells the board which
 stage a sandbox is on before anything is captured. Instruqt's own lines (`Executing action: check for challenge:
-<id>`, `script was aborted`) fill in the rest.
+<id>` ... `All scripts completed for action: check`, `script was aborted`) mark where each check starts and ends,
+so print the lines above from the check script itself.
 
 The scoring of two bonus challenges still follows the workshop this was built for: bonus A ranks players by the
 size of an image they build (from a byte count in the detail), and bonus B reads `N/4 correct` as a quiz score.
@@ -230,6 +232,9 @@ python3 serve.py --ctf demo --replay examples/riptide-replay --game riptide --sp
 | `ctfdb.py` | The SQLite store, `ctf.db` |
 | `instruqt_api.py` | Instruqt's GraphQL API, for invite form names |
 | `examples/` | The demo org, the demo run and its debrief |
+| `tests/` | The tests: `python3 -m unittest` |
+| `tools/check_private.py` | Fails if anything staged looks like event data, a font or a photo |
+| `AGENTS.md`, `.cursor/skills/` | Guidance for coding agents, and step-by-step guides for common jobs |
 
 ## Your data stays local
 
@@ -237,8 +242,88 @@ python3 serve.py --ctf demo --replay examples/riptide-replay --game riptide --sp
   wherever `--db` or `$CTF_DB` points. `ctf.db`, `names.csv`, `purchases.csv`, `merges.json`, `reports/` and
   `runs/` are in `.gitignore`. A report names every participant: remove the names before sharing one.
 - The server listens on `127.0.0.1` only. It serves the page, `assets/` and your org folder, and nothing else
-  from disk.
+  from disk, and it ignores changes sent from other websites open in your browser.
 - The Instruqt API key is read from the environment or the Keychain, and only sent to Instruqt.
+
+## Working with agents and contributing
+
+The repo is set up for coding agents as well as people. `AGENTS.md` (read automatically by Cursor, Codex,
+Copilot and others; `CLAUDE.md` points Claude Code at it) has the rules, the commands, a map of the code and the
+API. `.cursor/skills/` has step-by-step guides an agent can follow: running an event, creating an org folder,
+and writing a lab the board can score. The command-line tools print JSON with `--json`, and `org.py check` and
+`preflight.py` exit 1 when something needs fixing.
+
+### Example prompts
+
+Open the repo in your agent and ask in plain words. Some to start from:
+
+**Try it out**
+
+```text
+Start the demo with a throwaway database and tell me the addresses for the board and the dashboard.
+```
+
+```text
+Explain how a player's score is worked out, from the lines a lab prints to what the board shows.
+```
+
+**Brand it for your organization** (the `create-an-org-folder` skill)
+
+```text
+Create an org folder for Acme Corp in ../acme-org. Use the logo in ~/Downloads/acme.svg, our colours
+#0b1f3a and #ff6b35, hide anyone at acme.com from the board, and show me the result in dark and light.
+```
+
+```text
+Our brand font is in ~/fonts/acme-sans.woff2. Add it to the Acme theme and check that the org folder is valid.
+```
+
+**Build a lab the board can score** (the `write-a-scorable-lab` skill)
+
+```text
+I'm building a three-stage Instruqt track, my-team/haunted-cluster, with a bonus round at the end. Write the
+game file and example setup and check scripts that print what the board needs.
+```
+
+```text
+Here's the log from my test run (/tmp/test-run.txt). Stage 2 never shows as captured: find out why.
+```
+
+**Run an event** (the `run-an-event` skill)
+
+```text
+Set up a CTF called spring-ctf for tomorrow at 13:00 Europe/Berlin, using the riptide game, with invites
+abc123 and def456. Six teams, so size the pot for that. Then run preflight and tell me what to fix.
+```
+
+```text
+Team 3 just bought the A4 hint, and Team 5 the B2 answer key. Record both and tell me what's left in the pot.
+```
+
+```text
+The event is over. Keep a replayable copy of the run, stop recording, and make a report without names that I
+can share.
+```
+
+**Change the code**
+
+```text
+Add a "most improved" line to the board for the player who captured the most flags in the last ten minutes.
+Keep the Python and JavaScript scoring in step, and add a test.
+```
+
+Agents follow the rules in `AGENTS.md`: they use a temporary database, and leave `instruqt` and your Instruqt
+account alone, unless you ask them to work on a real event, as the prompts under "Run an event" do.
+
+Before sending a change:
+
+```bash
+python3 -m unittest                      # the tests, about five seconds
+python3 tools/check_private.py           # nothing private staged
+git config core.hooksPath .githooks      # once: run that check before every commit
+```
+
+CI runs both on every pull request.
 
 ## License
 

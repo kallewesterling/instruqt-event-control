@@ -4,6 +4,7 @@
     python3 preflight.py                 # the CTF last picked in a dashboard
     python3 preflight.py spring-ctf      # a named one
     python3 preflight.py --port 8001     # serve.py on another port
+    python3 preflight.py --json          # one JSON object: {"ctf", "fails", "warns", "checks": [...]}
 
 It only reads and asks; nothing is changed, started or sent. Each line is OK, WARN (worth a look) or FAIL
 (fix before you start). It exits 1 if anything failed.
@@ -23,10 +24,22 @@ import ctfdb
 
 AUTH = re.compile(r"refresh your token|log ?in again|not logged in|unauthori[sz]ed|auth login", re.I)
 results = []
+as_json = False
+where = ""
+slug = None
+
+
+def section(name):
+    global where
+    where = name
+    if not as_json:
+        print(f"\n== {name} ==")
 
 
 def say(level, what, detail=""):
-    results.append(level)
+    results.append({"section": where, "level": level, "check": what, "detail": detail})
+    if as_json:
+        return
     mark = {"OK": "\033[32m OK \033[0m", "WARN": "\033[33mWARN\033[0m", "FAIL": "\033[31mFAIL\033[0m", "INFO": "    "}[level]
     print(f"[{mark}] {what}" + (f"\n         {detail}" if detail else ""), flush=True)
 
@@ -61,10 +74,13 @@ def main():
     ap.add_argument("ctf", nargs="?", help="the CTF's short name (default: the one last picked in a dashboard)")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--cli", default="instruqt")
+    ap.add_argument("--json", action="store_true", help="print the results as one JSON object instead")
     args = ap.parse_args()
+    global as_json, slug
+    as_json = args.json
     base = f"http://localhost:{args.port}"
 
-    print("\n== The CTF ==")
+    section("The CTF")
     slug = args.ctf or ctfdb.current_slug()
     ctf = ctfdb.get_ctf(slug) if slug else None
     if not ctf:
@@ -128,7 +144,7 @@ def main():
         except Exception as e:  # noqa: BLE001
             say("WARN", f"{kind.title()} link didn't answer: {link}", str(e))
 
-    print("\n== This computer ==")
+    section("This computer")
     cli = shutil.which(args.cli)
     if not cli:
         say("FAIL", "The instruqt CLI isn't on the PATH", "Install it, then: instruqt auth login")
@@ -190,7 +206,7 @@ def main():
     except ImportError:
         pass
 
-    print("\n== serve.py ==")
+    section("serve.py")
     try:
         http_get(f"{base}/api/ctfs")
         say("OK", f"serve.py is answering on port {args.port}")
@@ -215,13 +231,18 @@ def main():
     last = ctfdb.last_log_time(slug)
     if last:
         say("INFO", f"Newest recorded log line: {last}")
-    print(f"\nDashboard: {base}/c/{slug}/?view=dashboard   Board: {base}/c/{slug}/")
+    if not as_json:
+        print(f"\nDashboard: {base}/c/{slug}/?view=dashboard   Board: {base}/c/{slug}/")
     return finish()
 
 
 def finish():
-    fails, warns = results.count("FAIL"), results.count("WARN")
-    print(f"\n{fails} to fix, {warns} to look at." if fails or warns else "\nAll good. Have a great CTF.")
+    levels = [r["level"] for r in results]
+    fails, warns = levels.count("FAIL"), levels.count("WARN")
+    if as_json:
+        print(json.dumps({"ctf": slug, "fails": fails, "warns": warns, "checks": results}, indent=2, ensure_ascii=False))
+    else:
+        print(f"\n{fails} to fix, {warns} to look at." if fails or warns else "\nAll good. Have a great CTF.")
     return 1 if fails else 0
 
 

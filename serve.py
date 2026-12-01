@@ -56,6 +56,7 @@ import pot
 ROOT = Path(__file__).resolve().parent
 PAGE = ROOT / "ctf-leaderboard.html"
 DEMO = ROOT / "examples" / "riptide-replay"
+ASSETS = ROOT / "assets"
 LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\s+(\S+)\s+([A-Z]+):\s?(.*)$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # What the Instruqt CLI says when its login has expired or was never made.
@@ -964,25 +965,35 @@ def make_handler(manager):
             if slug and rest == "/debrief":
                 ctf = ctfdb.get_ctf(slug)
                 return self.json_reply(debrief_docs(ctf)) if ctf else self.send_error(404)
-            static = rest if slug else path
+            # Only the page's own assets and the org folder are served: the rest of this folder holds names, logs
+            # and reports. Paths are decoded before they're checked, and must resolve to inside one of the two.
+            static = urllib.parse.unquote(rest if slug else path)
             if static.startswith("/org/"):
-                file = org.file(urllib.parse.unquote(static[5:]))
+                file = org.file(static[5:])
                 return self.send_file(file) if file else self.send_error(404)
-            # Only the page's own assets are served: the rest of this folder holds names, logs and reports.
-            if not static.startswith("/assets/") or ".." in static:
+            if not static.startswith("/assets/"):
                 return self.send_error(404)
+            file = (ROOT / static[1:]).resolve()
+            if file.is_file() and ASSETS in file.parents:
+                return self.send_file(file)
             # Screen settings saved as assets/... (a team photo, a partner logo) may be the org folder's.
-            if not (ROOT / urllib.parse.unquote(static[1:])).is_file():
-                file = org.file(urllib.parse.unquote(static[1:]))
-                return self.send_file(file) if file else self.send_error(404)
-            self.path = static + (f"?{query}" if query else "")
-            return super().do_GET()
+            file = org.file(static[1:])
+            return self.send_file(file) if file else self.send_error(404)
 
         def send_file(self, file):
             kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
             return self.reply(200, file.read_bytes(), kind, {"Cache-Control": "no-cache"})
 
+        def do_HEAD(self):
+            # SimpleHTTPRequestHandler's own would answer for any file in this folder.
+            self.send_error(405)
+
         def do_POST(self):
+            # Any web page can make the browser POST here. Only this server's own pages (and clients that send
+            # no Origin, like curl or a script) may change anything.
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlsplit(origin).netloc != self.headers.get("Host"):
+                return self.reply(403, "Requests from other sites aren't accepted.")
             path, _, slug, rest = self.parts()
             try:
                 body = self.read_body()

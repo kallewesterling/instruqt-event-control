@@ -560,7 +560,8 @@ def chart_svg(players, g):
         tick = tick.fromtimestamp(tick.timestamp() + step * 60, timezone.utc)
     for i, p in enumerate(players):
         y = top + i * row_h
-        out.append(f'<text x="{label_w - 8}" y="{y + 15}" class="who">{html.escape(f"{p['rank']}. {p['name']}")}</text>')
+        who = html.escape(f"{p['rank']}. {p['name']}")
+        out.append(f'<text x="{label_w - 8}" y="{y + 15}" class="who">{who}</text>')
         out.append(f'<rect x="{x(p["start"]):.1f}" y="{y + 9}" width="{max(x(p["last"]) - x(p["start"]), 1):.1f}" height="4" class="idle"/>')
         opened = sorted(p["opened"].items(), key=lambda kv: kv[1])
         for j, (s, t) in enumerate(opened):
@@ -668,9 +669,10 @@ def report_html(report, title, event_name, files, history=None):
             meta.append(f"{len(p['sandboxes'])} labs: {e(', '.join(p['sandboxes']))}")
         if p.get("also"):
             meta.append(f"Same email as {e(', '.join(p['also']))}")
+        detail = lambda ev: f"<div class=detail>{e(ev['detail'])}</div>" if ev["detail"] else ""
         steps = "".join(
             f'<tr class="k-{ev["kind"]}"><td class="mono">{local(ev["t"])}</td><td class="mono muted">{since(p, ev["t"])}</td>'
-            f'<td>{e(ev["text"])}{f"<div class=detail>{e(ev["detail"])}</div>" if ev["detail"] else ""}</td></tr>'
+            f'<td>{e(ev["text"])}{detail(ev)}</td></tr>'
             for ev in p["events"])
         fails = sum(a["result"] == "fail" for a in p["attempts"])
         cards.append(f'''<details class="card" id="p-{e(p["id"])}"><summary><span class="rank">{p["rank"]}</span>

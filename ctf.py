@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create and manage the CTFs that serve.py runs side by side.
 
-    python3 ctf.py list
+    python3 ctf.py list                             # add --json to list and games for machine-readable output
     python3 ctf.py add spring-ctf --game lighthouse --track my-team/my-ctf-track \\
         --since 2026-11-12T13:00:00+00:00 --invite <invite id>
     python3 ctf.py add riptide-spring --game riptide --title "Operation Riptide" \\
@@ -142,8 +142,8 @@ def describe_game(name):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
-    sub.add_parser("list", help="show every CTF")
-    sub.add_parser("games", help="show the games a CTF can score")
+    for name, text in (("list", "show every CTF"), ("games", "show the games a CTF can score")):
+        sub.add_parser(name, help=text).add_argument("--json", action="store_true", help="print it as JSON")
 
     add = sub.add_parser("add", help="create a CTF")
     add.add_argument("slug", help="short name used in its address, like spring-ctf")
@@ -208,11 +208,18 @@ def main():
         if args.command == "list":
             ctfs = ctfdb.list_ctfs()
             current = ctfdb.current_slug()
+            if args.json:
+                print(json.dumps([{**c, "current": c["slug"] == current} for c in ctfs], indent=2, ensure_ascii=False))
+                return
             for c in ctfs:
                 print(("* " if c["slug"] == current else "  ") + describe(c))
             if not ctfs:
                 print("No CTFs yet. Add one with: python3 ctf.py add <name> --track <team/track>")
         elif args.command == "games":
+            if args.json:
+                print(json.dumps({name: {"title": g.get("title", ""), "subtitle": g.get("subtitle", ""), **games.profile(name)}
+                                  for name, g in games.PRESETS.items()}, indent=2, ensure_ascii=False))
+                return
             print("\n\n".join(describe_game(name) for name in games.PRESETS))
         elif args.command == "add":
             game = args.game
